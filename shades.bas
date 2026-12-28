@@ -14,109 +14,9 @@
 'The idea is not original, since it's a clone, but I coded it
 'from the ground up.
 '
-'Changes:
-'- Beta 1
-'       - So far I got the game to work, but I'm running into issues
-'         trying to show scores on the screen, mainly because I relied
-'         on POINT to check whether I could move blocks down or not.
-'       - There's no interface except for the actual gameboard.
+'See CHANGELOG.md for the history of changes.
 '
-'- Beta 2
-'       - Been discarded. At some point everything was working well but
-'         I managed to screw it all up, to the point I made the decision
-'         to go back to beta 1 and start over. I like to mention it here
-'         because even failure can teach you a lesson, and this one is
-'         not one to forget.
-'
-'- Beta 3
-'       - Converted all audio files to .OGG for smaller files and faster
-'         loading.
-'       - Game window now has an appropriate icon, generated at runtime.
-'       - Block movement has been coded again, and now it doesn't rely
-'         on POINT to detect blocks touching each other, but it actually
-'         evaluates the current Y position. Like it should have been from
-'         the start, to be honest.
-'       - Redone the merge animation. Still looks the same, but it had to
-'         be redone after the new movement routines have been implemented.
-'       - Added a background image to the game board ("bg.png"), but uses
-'         a gray background in case it cannot be loaded for some reason.
-'       - Code is a bit easier to read, after I moved most of the main
-'         loop code into separate subroutines.
-'       - SCORES ON THE SCREEN!
-'
-' - Beta 4
-'       - Adaptative resolution when the desktop isn't at least 900px tall.
-'       - New shades, which are alternated every time a new game is started.
-'       - Visual intro, mimicking the original game's.
-'       - Improved game performance by selectively limiting the layering of
-'         images in SUB UpdateScreen.
-'       - Added a "danger mode" visual indication, by turning on a TIMER that
-'         overlays a shade of red over the game play, similar to a security
-'         alarm.
-'       - Added a menu to start the game or change setting or leave.
-'       - Settings are now saved to "shades.dat", and include switches for
-'         sound and music, as well as a highscore.
-'       - Added an end screen, that shows the score, number of merges and
-'         number of lines destroyed during game.
-'
-' - Beta 5
-'       - Fixed game starting with the blocks that were put during the menu
-'         demonstration.
-'       - Fixed the 'danger' warning coming back from the previous game.
-'       - Added an option to select shades (GREEN, ORANGE, BLUE, PINK) or
-'         to have it AUTOmatically rotate everytime you start the game.
-'         (thanks to Clippy for suggesting it)
-'       - Added a confirmation message before clearing highscore.
-'       - Added a confirmation message before closing the game with ESC.
-'       - Fixed a bug with page _DEST that caused scores to be put in
-'         OverlayGraphics page instead of InfoScreen while InDanger
-'         triggered the ShowAlert sub.
-'
-' - Beta 6
-'       - ESC during the game shows a menu asking user to confirm QUIT or
-'         RESUME. The previous behaviour (in beta 5) was to quit to main
-'         menu after ESC was hit twice. Now ESC is interpreted as 'oops,
-'         I didn't mean to hit ESC'.
-'       - A new sound for when a line is destroyed ("line.ogg"); "wind.ogg"
-'         is no longer used/needed.
-'       - Added a sound to the game over screen ("gameover.ogg").
-'       - Fixed menu alignment issues when showing disabled choices.
-'       - Changed code to selectively NOT do what can't be done in MAC OS X
-'         (so that now we can compile in MAC OS X, tested in El Capitan).
-'       - Three lines of code changed to make the code backward compatible
-'         with QB64 v0.954 (SDL): BackgroundColor goes back to being a shared
-'         LONG instead of a CONST (since SDL won't allow _RGB32 in a CONST)
-'         and inside SUB CheckMerge we no longer clear the background using
-'         a patch from BgImage using _PUTIMAGE with STEP. Turns out the bug
-'         was in QB64, not in my code.
-'
-' - Beta 7
-'       - Fixed a bug that prevented the end screen to be shown because of
-'         the InDanger timer still being on.
-'       - Added three levels of difficulty, which affect gravity.
-'       - Since speed is different, a new soundtrack was added for faster
-'         modes ("Crowd_Hammer.ogg" and "Upbeat_Forever.ogg")
-'       - Added FILL mode (thanks to Pete for the suggestion), in which instead
-'         of an infinite game your goal is to fill the screen with blocks,
-'         avoiding merges at all costs, since they make you lose points (which
-'         is indicated by a "shock.ogg" sound and visual warning.
-'       - Added a new parameter to FUNCTION Menu, Info(), that holds descriptions
-'         for menu items. The goal is to be able to show highscores even
-'         before starting a game.
-'       - Clicking and dragging emulates keystrokes, allowing basic mouse
-'         controls (code courtesy of Steve McNeill - Thanks again!)
-'
-' - Version 1.0
-'       - Fixed: Disabling music through settings didn't stop the music. Duh.
-'       - Fixed: Shock sound during Fill mode sounded weird because it was being
-'         played inside the animation loop, and not once, before animation.
-'       - Fixed: BgMusic selection while in Fill mode.
-'       - Added: If player takes more than 3 seconds to choose a game mode,
-'         a brief description is shown on the screen.
-'       - Added: Quick end screen animation.
-'       - Countdown to game start with "GET READY" on the screen.
-'
-$EXEICON:'./shades.ico'
+$EXEICON:'./assets/shades.ico'
 'Game constants -------------------------------------------------------
 'General Use:
 CONST False = 0
@@ -234,7 +134,7 @@ OverlayGraphics = _NEWIMAGE(150, 200, 32)
 GameScreen = _NEWIMAGE(600, 800, 32)
 MainScreen = _NEWIMAGE(UIWidth, UIHeight, 32)
 
-BgImage = _LOADIMAGE("bg.png", 32)
+BgImage = _LOADIMAGE("assets/bg.png", 32)
 IF BgImage < -1 THEN _DONTBLEND BgImage
 
 BackgroundColor = _RGB32(170, 170, 170)
@@ -1117,26 +1017,26 @@ SUB LoadAssets
     'Loads sound files at startup.
     DIM i AS _BYTE
 
-    LineSound = _SNDOPEN("line.ogg", "SYNC")
-    GameOverSound = _SNDOPEN("gameover.ogg", "SYNC")
-    Whistle = _SNDOPEN("whistle.ogg", "SYNC,VOL")
+    LineSound = _SNDOPEN("assets/line.ogg", "SYNC")
+    GameOverSound = _SNDOPEN("assets/gameover.ogg", "SYNC")
+    Whistle = _SNDOPEN("assets/whistle.ogg", "SYNC,VOL")
     IF Whistle THEN _SNDVOL Whistle, 0.02
 
-    Alarm = _SNDOPEN("alarm.ogg", "SYNC")
-    ShockSound = _SNDOPEN("shock.ogg", "SYNC")
+    Alarm = _SNDOPEN("assets/alarm.ogg", "SYNC")
+    ShockSound = _SNDOPEN("assets/shock.ogg", "SYNC")
 
     FOR i = 1 TO 3
-        IF NOT DropSound(i) THEN DropSound(i) = _SNDOPEN("drop" + TRIM$(i) + ".ogg", "SYNC")
+        IF NOT DropSound(i) THEN DropSound(i) = _SNDOPEN("assets/drop" + TRIM$(i) + ".ogg", "SYNC")
     NEXT i
 
     FOR i = 1 TO 4
-        IF NOT SplashSound(i) THEN SplashSound(i) = _SNDOPEN("water" + TRIM$(i) + ".ogg", "SYNC")
+        IF NOT SplashSound(i) THEN SplashSound(i) = _SNDOPEN("assets/water" + TRIM$(i) + ".ogg", "SYNC")
     NEXT i
 
-    BgMusic(1) = _SNDOPEN("Water_Prelude.ogg", "SYNC,VOL")
-    BgMusic(2) = _SNDOPEN("Crowd_Hammer.ogg", "SYNC,VOL")
-    BgMusic(3) = _SNDOPEN("Upbeat_Forever.ogg", "SYNC,VOL")
-    BgMusic(4) = _SNDOPEN("quick.ogg", "SYNC,VOL")
+    BgMusic(1) = _SNDOPEN("assets/Water_Prelude.ogg", "SYNC,VOL")
+    BgMusic(2) = _SNDOPEN("assets/Crowd_Hammer.ogg", "SYNC,VOL")
+    BgMusic(3) = _SNDOPEN("assets/Upbeat_Forever.ogg", "SYNC,VOL")
+    BgMusic(4) = _SNDOPEN("assets/quick.ogg", "SYNC,VOL")
     IF BgMusic(1) THEN _SNDVOL BgMusic(1), .2
     IF BgMusic(4) THEN _SNDVOL BgMusic(4), .8
 
