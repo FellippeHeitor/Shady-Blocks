@@ -1,6 +1,6 @@
 // What the game needs from the browser and QBJS doesn't provide.
 "use strict";
-const Platform = (function () {
+const Platform = window.ShadesPlatform || (function () { // only once, even if the program is run again
     // Files the game saves. QBJS keeps files in memory only, so they are copied to
     // localStorage whenever one is closed, and restored before the program starts.
     const SAVED = ["trial.dat"];
@@ -47,5 +47,5 @@ const Platform = (function () {
         canvas.style.height = Math.floor(canvas.height * scale) + "px";
     }
     addEventListener("resize", fitScreen);
-    return { fitScreen };
+    return window.ShadesPlatform = { fitScreen };
 })();

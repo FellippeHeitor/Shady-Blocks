@@ -30,7 +30,7 @@ SCREEN MainScreen
 _TITLE "Cloned Shades 2.0 trial"
 Background = _LOADIMAGE("assets/bg.png", 32)
 DropSound = _SNDOPEN("assets/drop1.ogg")
-Music = _SNDOPEN("assets/Water_Prelude.ogg")
+Music = _SNDOPEN("assets/quick.ogg")
 _SNDVOL Music, .3
 _SNDLOOP Music
 

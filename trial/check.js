@@ -77,7 +77,7 @@ server.listen(0, "127.0.0.1", async () => {
             await key("ArrowDown", 40); await wait(700); const d = await peek();
             report(d.score > b.score, "Down drops and scores", `score ${b.score} to ${d.score}`);
             const played = await run("__played.map(a => [a.src.split('/').pop(), +a.currentTime.toFixed(2), a.loop, a.error && a.error.message])");
-            report(played.some(p => /Water/.test(p[0]) && p[1] > 0 && p[2]), "music plays and loops"); report(played.some(p => /drop1/.test(p[0]) && p[1] > 0), "landing sound plays", JSON.stringify(played));
+            report(played.some(p => /quick/.test(p[0]) && p[1] > 0 && p[2]), "music plays and loops"); report(played.some(p => /drop1/.test(p[0]) && p[1] > 0), "landing sound plays", JSON.stringify(played));
             const best = (await peek()).best;
             await open("/trial/index.html"); await click(300, 400); await wait(700);
             report(best > 0 && (await peek()).best >= best, "best score survives a reload", `${best}, then ${(await peek()).best}`);
