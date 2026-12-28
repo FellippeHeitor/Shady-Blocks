@@ -594,6 +594,9 @@ SUB MoveBlock
 
         UpdateScreen
 
+        'Once the block has landed, keys are for the next one (see KeepLastKey)
+        IF BlockPut AND NOT DemoMode THEN EXIT DO
+
         IF NOT DemoMode AND Increment < BlockHeight THEN
             IF PendingKey <> "" THEN
                 k$ = PendingKey

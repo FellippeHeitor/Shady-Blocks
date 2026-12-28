@@ -43,6 +43,16 @@ NEXT
 
 IF VAL(COMMAND$(1)) <> 6 THEN GOTO Finish 'group 6 is everything below
 
+'A key pressed on the frame a block lands must not move it, or it wouldn't merge
+lost = 0
+FOR f = 1 TO 200
+    NewTest 2
+    Place 1, 1, 1
+    Drop 1, 1, f, CHR$(0) + CHR$(77)
+    IF Board(CurrentRow, CurrentColumn).State = False THEN lost = lost + 1
+NEXT
+Check "frames where a key moves a block that has landed", lost, 0
+
 'A chain: 2 on 2 on 3 on 4 ends as a single darkest block
 NewTest 2
 Place 1, 1, 4: Place 2, 1, 3: Place 3, 1, 2

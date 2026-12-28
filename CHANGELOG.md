@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Fixed: pressing left or right at the exact moment a block landed could stop it from merging, and erase it from the screen.
+
 ## 1.1
 
 ### Fixes
