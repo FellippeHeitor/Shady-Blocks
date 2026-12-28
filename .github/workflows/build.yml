@@ -50,6 +50,7 @@ jobs:
             linux)
               tar xzf "$FILE"
               mkdir -p ~/.local/share/applications
+              sudo apt-get update # or the packages QB64-PE needs may not be found
               qb64pe/setup_lnx.sh dont_run
               test -x qb64pe/qb64pe ;;
             macos)

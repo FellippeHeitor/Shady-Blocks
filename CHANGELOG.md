@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1 (unreleased)
+## 1.1
 
 ### Fixes
 - Moving a block over a neighbouring stack at the last moment could make it sink in and delete the block on top.
