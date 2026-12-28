@@ -73,15 +73,20 @@ END FUNCTION
 FUNCTION MoveSideways& (Direction AS LONG)
     'Moves the falling block to the next column (-1 = left, 1 = right) if there is room.
     'Returns True if it moved.
+    MoveSideways& = False
+    IF CanMoveSideways&(Direction) = False THEN EXIT FUNCTION
+    CurrentColumn = CurrentColumn + Direction
+    MoveSideways& = True
+END FUNCTION
+
+FUNCTION CanMoveSideways& (Direction AS LONG)
     DIM Target AS LONG
 
-    MoveSideways& = False
+    CanMoveSideways& = False
     IF BlockPut THEN EXIT FUNCTION
     Target = CurrentColumn + Direction
     IF Target < 1 OR Target > Columns THEN EXIT FUNCTION
-    IF Board(CurrentRow, Target).State THEN EXIT FUNCTION
-    CurrentColumn = Target
-    MoveSideways& = True
+    IF Board(CurrentRow, Target).State = False THEN CanMoveSideways& = True
 END FUNCTION
 
 FUNCTION CanMerge&

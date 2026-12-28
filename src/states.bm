@@ -100,6 +100,7 @@ SUB TickCountdown
         InDanger = False
         PlayGameSong
         ForgetKeys
+        ForgetPointer
         InGame = True
         SpawnBlock
         EXIT SUB
@@ -112,6 +113,7 @@ SUB SpawnBlock
     StartBlock
     PlaySound Whistle
     BarFrames = 0
+    KeepPointerForNextBlock
     SetState SPAWNING
     TickSpawn
 END SUB
@@ -148,13 +150,16 @@ SUB TickFall
             OpenMenu PAUSEMENU, 1
             EXIT SUB
     END SELECT
+    ReadPointer
     MoveBlock
 END SUB
 
 SUB MoveBlock
-    DIM Result AS LONG
+    DIM Result AS LONG, Distance AS LONG
 
-    Result = StepBlock&(FallSpeed)
+    Distance = FallSpeed
+    IF HeldTicks >= HoldTicks AND Distance < HoldSpeed THEN Distance = HoldSpeed
+    Result = StepBlock&(Distance)
     IF Result <> BLOCKFALLING THEN PlayDrop
     IF Result = BLOCKTOPPEDOUT THEN
         GameOver = True
@@ -442,6 +447,7 @@ SUB ChooseItem (Item AS LONG)
                 EndGame
             ELSE
                 PlayGameSong
+                ForgetPointer 'what it did since is not known
                 SetState FALLING
                 MoveBlock
             END IF

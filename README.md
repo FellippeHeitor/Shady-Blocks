@@ -10,11 +10,11 @@ Choose where each falling block lands.
 - Fill a **row** with four blocks of the same shade to clear it.
 - The game ends when a column reaches the top.
 
-| Action | Keyboard | Mouse |
+| Action | Keyboard | Mouse or finger |
 |---|---|---|
-| Move left or right | Left, Right | Drag sideways |
-| Drop | Down | Drag down |
-| Menus | Up, Down, Enter | Point and click |
+| Move left or right | Left, Right | Press and slide sideways |
+| Drop | Down | Press and hold still to speed it up |
+| Menus | Up, Down, Enter | Point and click, or tap |
 | Pause | Esc | |
 
 ## Installing
@@ -44,7 +44,9 @@ Keep the `assets/` folder next to the program.
 
 To make the macOS app, run `tools/make_macos_app.sh path/to/qb64pe`. To check the game rules, run `tools/test_board.sh path/to/qb64pe`.
 
-The code is in `shades.bas` and the `src/` folder; `shades.bas` lists what each file does. After changing how the code is organized, `tools/compare.py path/to/qb64pe` plays the same games in version 1.1 and in yours, and reports any difference.
+The code is in `shades.bas` and the `src/` folder; `shades.bas` lists what each file does. After changing how the code is organized, `tools/compare.py path/to/qb64pe` plays the same games in an earlier version and in yours, and reports any difference.
+
+The same code also runs in the browser: see [web/README.md](web/README.md).
 
 ## More
 

@@ -1,4 +1,4 @@
-'Keyboard and mouse. The rest of the program sees both as keys.
+'Keyboard, mouse and finger. QBJS and QB64pe see a finger as the mouse with its button down.
 
 FUNCTION ArrowKey$ (Code AS STRING)
     'Up, down, left and right arrive as CHR$(0) followed by H, P, K and M
@@ -7,41 +7,69 @@ END FUNCTION
 
 FUNCTION GameKey$ (Dropping AS LONG)
     'The next key for the falling block. While it is dropping, keys wait for the next one.
-    DIM k AS STRING, Drag AS STRING
-
-    IF Dropping = False THEN
-        k = PendingKey
-        PendingKey = ""
-        IF k = "" THEN k = INKEY$
-    END IF
-    Drag = MouseDrag$
-    IF Drag <> "" THEN k = Drag
-    GameKey$ = k
+    GameKey$ = ""
+    IF Dropping THEN EXIT FUNCTION
+    IF PendingKey = "" THEN GameKey$ = INKEY$ ELSE GameKey$ = PendingKey
+    PendingKey = ""
 END FUNCTION
 
-FUNCTION MouseDrag$
-    'Turns dragging the mouse into arrow keys. Code courtesy of Steve McNeill.
-    STATIC OldX AS LONG, OldY AS LONG
-    DIM MX AS LONG, MY AS LONG
-
-    MouseDrag$ = ""
-    DO WHILE _MOUSEINPUT: LOOP
-    MX = _MOUSEX
-    MY = _MOUSEY
-    IF _MOUSEBUTTON(1) THEN
-        IF ABS(OldX - MX) > 100 THEN
-            IF OldX < MX THEN MouseDrag$ = ArrowKey$("M") ELSE MouseDrag$ = ArrowKey$("K")
-            OldX = MX
+SUB ReadPointer
+    'Moves the falling block with the mouse or a finger. A press only sets the starting
+    'point. Moving sideways from there is a swipe, which moves the block one column for
+    'every SwipeStep. Holding still speeds up the block instead, until the release.
+    'Every event counts, so a quick swipe during an animation moves the next block.
+    DO WHILE _MOUSEINPUT
+        PointerX = _MOUSEX * 600 / _WIDTH(MainScreen)
+        IF _MOUSEBUTTON(1) = 0 THEN
+            ForgetPointer
+        ELSEIF Pointer = RELEASED THEN
+            Pointer = PRESSED
+            SwipeX = PointerX
+        ELSE
+            FollowPointer
         END IF
-        IF ABS(OldY - MY) > 100 THEN
-            IF OldY < MY THEN MouseDrag$ = ArrowKey$("P")
-            OldY = MY
-        END IF
-    ELSE
-        OldX = MX
-        OldY = MY
+    LOOP
+    IF Pointer = PRESSED THEN
+        HeldTicks = HeldTicks + 1
+        IF HeldTicks = HoldTicks THEN SwipeX = PointerX
     END IF
-END FUNCTION
+END SUB
+
+SUB FollowPointer
+    IF Pointer = PRESSED THEN
+        'Fingers drift, so once the block is faster it takes a whole step to swipe
+        IF ABS(PointerX - SwipeX) > StillRange AND (HeldTicks < HoldTicks OR ABS(PointerX - SwipeX) >= SwipeStep) THEN Pointer = SWIPING
+    END IF
+    IF Pointer <> SWIPING THEN EXIT SUB
+    HeldTicks = 0
+
+    DO WHILE PointerX - SwipeX >= SwipeStep
+        IF MoveSideways&(1) = False THEN EXIT DO
+        SwipeX = SwipeX + SwipeStep
+    LOOP
+    DO WHILE SwipeX - PointerX >= SwipeStep
+        IF MoveSideways&(-1) = False THEN EXIT DO
+        SwipeX = SwipeX - SwipeStep
+    LOOP
+    'Where the block can't go any further the starting point stays with the finger, so
+    'that turning back takes a single step
+    IF PointerX > SwipeX THEN
+        IF CanMoveSideways&(1) = False THEN SwipeX = PointerX
+    ELSEIF PointerX < SwipeX THEN
+        IF CanMoveSideways&(-1) = False THEN SwipeX = PointerX
+    END IF
+END SUB
+
+SUB KeepPointerForNextBlock
+    'It can swipe, but not speed up another block until a new press
+    IF Pointer = PRESSED THEN Pointer = SWIPING
+    HeldTicks = 0
+END SUB
+
+SUB ForgetPointer
+    Pointer = RELEASED
+    HeldTicks = 0
+END SUB
 
 FUNCTION MenuKey$
     'The next key for a menu. Pointing at an item selects it, clicking confirms it.

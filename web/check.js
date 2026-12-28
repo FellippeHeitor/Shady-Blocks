@@ -127,7 +127,28 @@ async function phone(alone) {
         const tap = async (x, y) => { await p.touch("touchStart", x, y); await wait(70); await p.touch("touchEnd"); await wait(120); };
         await tap(...await p.item(3)); report(await p.until("CurrentMenu === 2"), "phone: a tap chooses a menu item");
         await tap(...await p.item(2)); report(await p.until("State === " + S.FALLING, 5000), "phone: and starts a game", await p.inside("[State, CurrentMenu, MenuChoice].join()")); await p.shot("phone-game");
-        /*TOUCH*/
+        // Swipes and holds. Distances in page pixels: 58.5 of them are one column.
+        const at = () => p.inside("({ col: CurrentColumn, y: Y, score: Score, state: State })");
+        const start = async col => { await p.until("State === 4 && !BlockPut && Y < 40", 15000); await p.inside(`for (let r = 1; r <= 12; r++) for (let c = 1; c <= 4; c++) { const b = QB.arrayValue(Board, [r, c]).value; b.State = 0; b.Shade = 0; } CurrentColumn = ${col}; 0`); };
+        // Slides the finger in small steps, as a real one does
+        const slide = async (from, to, ms = 160) => { for (let i = 1; i <= 10; i++) { await p.touch("touchMove", from + (to - from) * i / 10, 300); await wait(ms / 10); } await wait(60); };
+        const down = x => p.touch("touchStart", x, 300), up = async () => { await p.touch("touchEnd"); await wait(60); };
+        await start(1); let a = await at(); await down(340); await wait(80); await up(); await wait(300); let b = await at();
+        report(b.col === 1 && b.y - a.y < 60, "phone: a tap does nothing", `column ${b.col}, moved ${b.y - a.y}`);
+        await start(1); const cols = []; await down(100);
+        for (const [from, to] of [[100, 165], [165, 290], [290, 380], [380, 315]]) { await slide(from, to); cols.push((await at()).col); } await up();
+        report(cols.join() === "2,4,4,3", "phone: swiping moves the block, and back at once from the edge", "wanted 2,4,4,3, got " + cols);
+        await start(1); await down(100); a = await at(); await slide(100, 220, 600); b = await at(); await up();
+        report(b.col === 3 && b.y - a.y < 90, "phone: a slow swipe doesn't speed up the block", `column ${b.col}, moved ${b.y - a.y}`);
+        await start(1); await down(100); await slide(100, 165, 100); a = await at(); await wait(600); b = await at(); await up();
+        report(b.col === 2 && b.y - a.y < 60, "phone: nor does holding still after a swipe", `moved ${b.y - a.y}`);
+        await start(1); await down(50); await wait(330); await p.touch("touchMove", 80, 330); await wait(150); a = await at(); await up(); b = await at(); await wait(300); const c = await at();
+        report(a.col === 1 && a.y > 150, "phone: holding speeds up the block, even if the finger drifts", `y ${a.y}`);
+        report(c.y - b.y < 40 && c.score === b.score, "phone: letting go slows it down", `moved ${c.y - b.y}`);
+        await start(3); const before = (await at()).score; await down(240); await p.until("Score > " + before, 3000); await p.until("State === 4 && !BlockPut"); await wait(600); b = await at(); await up();
+        report(b.score > before && b.y < 60, "phone: the next block waits for a new press", `y ${b.y}`);
+        await start(2); await p.inside("sub_SetState(3); 0"); await down(100); await slide(100, 165, 50); await up(); await p.until("State === 4"); await wait(100);
+        report((await at()).col === 3, "phone: a swipe while a block appears counts", "column " + (await at()).col);
         // How fast it goes is measured alone, once the desktop checks are over
         await alone;
         for (const rate of [1, 4, 6]) {

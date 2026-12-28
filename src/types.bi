@@ -23,6 +23,13 @@ CONST CountdownTicks = 15 'for each number
 CONST SpawnTicks = 15, MergeSteps = 32, LineSteps = 32, EndScreenSteps = 13
 CONST TipTime = 3, PaletteTime = 3.5
 
+'Mouse or finger, in ticks and in pixels of the game screen
+CONST HoldTicks = 15 'holding still this long speeds up the block
+CONST HoldSpeed = 30 'pixels per tick
+CONST SwipeStep = 90 'for each column
+CONST StillRange = 16 'moving more than this is a swipe
+CONST RELEASED = 0, PRESSED = 1, SWIPING = 2 'values of Pointer
+
 CONST MAINMENU = 1, SKILLMENU = 2, SETTINGSMENU = 3, RESETMENU = 4, PAUSEMENU = 5
 CONST MaxMenuItems = 7, MenuItemHeight = 16
 
@@ -85,6 +92,7 @@ DIM SHARED FallSpeed AS LONG, ClearingRow AS LONG
 DIM SHARED CurrentMenu AS LONG, MenuChoice AS LONG, MenuSize AS LONG
 DIM SHARED MenuText(1 TO 7) AS STRING, MenuInfo(1 TO 7) AS STRING, MenuAvailable(1 TO 7) AS LONG
 DIM SHARED MouseX AS LONG, MouseY AS LONG, MouseWasDown AS LONG 'when last read by a menu
+DIM SHARED Pointer AS LONG, PointerX AS LONG, SwipeX AS LONG, HeldTicks AS LONG 'see ReadPointer
 DIM SHARED PendingKey AS STRING 'pressed during an animation, for the next block
 DIM SHARED Settings AS SettingsFile, SaveFile AS STRING
 
