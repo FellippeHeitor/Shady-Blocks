@@ -322,6 +322,7 @@ DO
                     CASE NORMALMODE: IF Settings.HighscoreNORMAL < Score THEN Settings.HighscoreNORMAL = Score
                     CASE FLASHMODE: IF Settings.HighscoreFLASH < Score THEN Settings.HighscoreFLASH = Score
                 END SELECT
+                SaveSettings
                 ShowEndScreen
             END IF
             GameOver = False
@@ -360,6 +361,7 @@ DO
             IF GameOver THEN
                 IF Settings.SoundOn AND LineSound THEN _SNDPLAYCOPY LineSound
                 IF Settings.HighscoreFILL < Score THEN Settings.HighscoreFILL = Score
+                SaveSettings
                 ShowEndScreen
             END IF
             GameOver = False
@@ -418,19 +420,19 @@ DO
                             SettingChoice = SWITCHSOUND
                         END IF
                 END SELECT
+                SaveSettings
             LOOP UNTIL SettingChoice = MAINMENU
         CASE LEAVEGAME
             QuitGame = True
     END SELECT
 LOOP UNTIL QuitGame
 
-ON ERROR GOTO DontSave
-OPEN "shades.dat" FOR BINARY AS #1
-PUT #1, , Settings
-CLOSE #1
-
-DontSave:
+SaveSettings
 SYSTEM
+
+'The settings could not be written (read-only folder, for example): carry on
+SaveFailed:
+RESUME NEXT
 
 Greens:
 DATA 245,245,204
@@ -1371,3 +1373,14 @@ FUNCTION GameMusic&
     'Returns the song for the current game mode. Fill mode shares Zen's.
     IF GameMode = FILLMODE THEN GameMusic& = BgMusic(ZENMODE) ELSE GameMusic& = BgMusic(GameMode)
 END FUNCTION
+
+SUB SaveSettings
+    DIM FileNum AS LONG
+
+    ON ERROR GOTO SaveFailed
+    FileNum = FREEFILE
+    OPEN "shades.dat" FOR BINARY AS #FileNum
+    PUT #FileNum, , Settings
+    CLOSE #FileNum
+    ON ERROR GOTO 0
+END SUB
