@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Cloned Shades 2.0 trial</title>
+    <link rel="stylesheet" href="qbjs.css">
+    <style>
+        html, body { margin: 0; height: 100%; overflow: hidden; background: #222; overscroll-behavior: none; }
+        #gx-container { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+        #gx-canvas { border: 0; touch-action: none; }
+        #start { position: absolute; inset: 0; border: 0; width: 100%; background: #aaa; color: #fff; font: 28px sans-serif; }
+    </style>
+    <script src="pako.2.1.0.min.js"></script>
+</head>
+<body>
+    <div id="gx-container"></div>
+    <div id="gx-footer" style="display: none"></div><!-- QBJS expects it -->
+    <button id="start" onclick="startProgram()">Tap to play</button>
+    <script src="vfs.js"></script>
+    <script src="gx/gx.js"></script>
+    <script src="qb.js"></script>
+    <script src="platform.js"></script>
+    <script src="program.js"></script>
+    <script>
+        // Browsers only allow sound after a click or tap, so the game waits for one
+        async function startProgram() {
+            document.getElementById("start").remove();
+            Platform.fitScreen();
+            await __qbjs_run();
+        }
+    </script>
+</body>
+</html>
