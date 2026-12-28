@@ -14,109 +14,11 @@
 'The idea is not original, since it's a clone, but I coded it
 'from the ground up.
 '
-'Changes:
-'- Beta 1
-'       - So far I got the game to work, but I'm running into issues
-'         trying to show scores on the screen, mainly because I relied
-'         on POINT to check whether I could move blocks down or not.
-'       - There's no interface except for the actual gameboard.
+'See CHANGELOG.md for the history of changes.
 '
-'- Beta 2
-'       - Been discarded. At some point everything was working well but
-'         I managed to screw it all up, to the point I made the decision
-'         to go back to beta 1 and start over. I like to mention it here
-'         because even failure can teach you a lesson, and this one is
-'         not one to forget.
-'
-'- Beta 3
-'       - Converted all audio files to .OGG for smaller files and faster
-'         loading.
-'       - Game window now has an appropriate icon, generated at runtime.
-'       - Block movement has been coded again, and now it doesn't rely
-'         on POINT to detect blocks touching each other, but it actually
-'         evaluates the current Y position. Like it should have been from
-'         the start, to be honest.
-'       - Redone the merge animation. Still looks the same, but it had to
-'         be redone after the new movement routines have been implemented.
-'       - Added a background image to the game board ("bg.png"), but uses
-'         a gray background in case it cannot be loaded for some reason.
-'       - Code is a bit easier to read, after I moved most of the main
-'         loop code into separate subroutines.
-'       - SCORES ON THE SCREEN!
-'
-' - Beta 4
-'       - Adaptative resolution when the desktop isn't at least 900px tall.
-'       - New shades, which are alternated every time a new game is started.
-'       - Visual intro, mimicking the original game's.
-'       - Improved game performance by selectively limiting the layering of
-'         images in SUB UpdateScreen.
-'       - Added a "danger mode" visual indication, by turning on a TIMER that
-'         overlays a shade of red over the game play, similar to a security
-'         alarm.
-'       - Added a menu to start the game or change setting or leave.
-'       - Settings are now saved to "shades.dat", and include switches for
-'         sound and music, as well as a highscore.
-'       - Added an end screen, that shows the score, number of merges and
-'         number of lines destroyed during game.
-'
-' - Beta 5
-'       - Fixed game starting with the blocks that were put during the menu
-'         demonstration.
-'       - Fixed the 'danger' warning coming back from the previous game.
-'       - Added an option to select shades (GREEN, ORANGE, BLUE, PINK) or
-'         to have it AUTOmatically rotate everytime you start the game.
-'         (thanks to Clippy for suggesting it)
-'       - Added a confirmation message before clearing highscore.
-'       - Added a confirmation message before closing the game with ESC.
-'       - Fixed a bug with page _DEST that caused scores to be put in
-'         OverlayGraphics page instead of InfoScreen while InDanger
-'         triggered the ShowAlert sub.
-'
-' - Beta 6
-'       - ESC during the game shows a menu asking user to confirm QUIT or
-'         RESUME. The previous behaviour (in beta 5) was to quit to main
-'         menu after ESC was hit twice. Now ESC is interpreted as 'oops,
-'         I didn't mean to hit ESC'.
-'       - A new sound for when a line is destroyed ("line.ogg"); "wind.ogg"
-'         is no longer used/needed.
-'       - Added a sound to the game over screen ("gameover.ogg").
-'       - Fixed menu alignment issues when showing disabled choices.
-'       - Changed code to selectively NOT do what can't be done in MAC OS X
-'         (so that now we can compile in MAC OS X, tested in El Capitan).
-'       - Three lines of code changed to make the code backward compatible
-'         with QB64 v0.954 (SDL): BackgroundColor goes back to being a shared
-'         LONG instead of a CONST (since SDL won't allow _RGB32 in a CONST)
-'         and inside SUB CheckMerge we no longer clear the background using
-'         a patch from BgImage using _PUTIMAGE with STEP. Turns out the bug
-'         was in QB64, not in my code.
-'
-' - Beta 7
-'       - Fixed a bug that prevented the end screen to be shown because of
-'         the InDanger timer still being on.
-'       - Added three levels of difficulty, which affect gravity.
-'       - Since speed is different, a new soundtrack was added for faster
-'         modes ("Crowd_Hammer.ogg" and "Upbeat_Forever.ogg")
-'       - Added FILL mode (thanks to Pete for the suggestion), in which instead
-'         of an infinite game your goal is to fill the screen with blocks,
-'         avoiding merges at all costs, since they make you lose points (which
-'         is indicated by a "shock.ogg" sound and visual warning.
-'       - Added a new parameter to FUNCTION Menu, Info(), that holds descriptions
-'         for menu items. The goal is to be able to show highscores even
-'         before starting a game.
-'       - Clicking and dragging emulates keystrokes, allowing basic mouse
-'         controls (code courtesy of Steve McNeill - Thanks again!)
-'
-' - Version 1.0
-'       - Fixed: Disabling music through settings didn't stop the music. Duh.
-'       - Fixed: Shock sound during Fill mode sounded weird because it was being
-'         played inside the animation loop, and not once, before animation.
-'       - Fixed: BgMusic selection while in Fill mode.
-'       - Added: If player takes more than 3 seconds to choose a game mode,
-'         a brief description is shown on the screen.
-'       - Added: Quick end screen animation.
-'       - Countdown to game start with "GET READY" on the screen.
-'
-$EXEICON:'./shades.ico'
+OPTION _EXPLICIT
+$EXEICON:'./assets/shades.ico'
+
 'Game constants -------------------------------------------------------
 'General Use:
 CONST False = 0
@@ -183,7 +85,7 @@ DIM SHARED Board(1 TO 12, 1 TO 4) AS BoardType
 DIM SHARED Shades(1 TO 5) AS ColorRGB, FadeStep AS LONG
 DIM SHARED BlockPos(1 TO 4) AS LONG
 DIM SHARED BlockRows(1 TO 12) AS LONG, BgImage AS LONG
-DIM SHARED i AS LONG, Increment AS LONG
+DIM SHARED Increment AS LONG
 DIM SHARED CurrentRow AS LONG, CurrentColumn AS LONG
 DIM SHARED BlockPut AS _BIT, Y AS LONG, PrevY AS LONG
 DIM SHARED CurrentShade AS LONG, NextShade AS LONG
@@ -192,9 +94,10 @@ DIM SHARED GameOver AS _BIT, GameEnded AS _BIT
 DIM SHARED PreviousScore AS LONG, Score AS LONG
 DIM SHARED GlobalShade AS LONG, DemoMode AS _BIT
 DIM SHARED AlertTimer AS LONG, TotalMerges AS LONG
-DIM SHARED TotalLines AS LONG, Setting AS LONG
+DIM SHARED TotalLines AS LONG
 DIM SHARED InGame AS _BYTE, InitialIncrement AS LONG
 DIM SHARED GameMode AS _BYTE, InWatchOut AS _BIT
+DIM SHARED PendingKey AS STRING 'Pressed during an animation, for the next block
 
 'Variables for screen pages:
 DIM SHARED InfoScreen AS LONG
@@ -214,8 +117,10 @@ DIM SHARED ShockSound AS LONG
 'Other variables
 DIM SHARED InMenu AS _BIT, QuitGame AS _BIT
 DIM SHARED Settings AS SettingsFile
+DIM SHARED SaveFile AS STRING
 DIM SHARED BackgroundColor AS LONG
-DIM SettingChoice AS LONG
+DIM i AS LONG, Choice AS LONG, SettingChoice AS LONG
+DIM HighestOfHighest AS LONG
 
 'Screen initialization: ------------------------------------------------
 'Default window size is 600x800. If the desktop resolution is smaller
@@ -234,7 +139,7 @@ OverlayGraphics = _NEWIMAGE(150, 200, 32)
 GameScreen = _NEWIMAGE(600, 800, 32)
 MainScreen = _NEWIMAGE(UIWidth, UIHeight, 32)
 
-BgImage = _LOADIMAGE("bg.png", 32)
+BgImage = _LOADIMAGE("assets/bg.png", 32)
 IF BgImage < -1 THEN _DONTBLEND BgImage
 
 BackgroundColor = _RGB32(170, 170, 170)
@@ -261,8 +166,9 @@ GameOver = False
 GameEnded = False
 
 'Read settings from file "shades.dat", if it exists: ------------------
-IF _FILEEXISTS("shades.dat") THEN
-    OPEN "shades.dat" FOR BINARY AS #1
+ChooseSaveFile
+IF _FILEEXISTS(SaveFile) THEN
+    OPEN SaveFile FOR BINARY AS #1
     GET #1, , Settings
     CLOSE #1
 END IF
@@ -293,7 +199,7 @@ LoadAssets
 
 Intro
 
-NextShade = _CEIL(RND * 3) 'Randomly chooses a shade for the next block
+NextShade = RandomInt(3) 'Randomly chooses a shade for the next block
 
 AlertTimer = _FREETIMER
 ON TIMER(AlertTimer, .005) ShowAlert
@@ -392,14 +298,15 @@ DO
             PreviousScore = -1
             TotalMerges = 0
             TotalLines = 0
-            NextShade = _CEIL(RND * 3)
+            NextShade = RandomInt(3)
             RedrawBoard
 
             IF Settings.MusicOn AND BgMusic(1) THEN _SNDSTOP BgMusic(1)
             IF NOT GameEnded THEN ShowGetReady 3
             IF Settings.MusicOn AND BgMusic(GameMode) THEN _SNDVOL BgMusic(GameMode), .3: _SNDLOOP BgMusic(GameMode)
 
-            InDanger = False
+            StopDanger
+            _KEYCLEAR: PendingKey = ""
             InGame = True
             DO WHILE NOT GameOver AND NOT GameEnded
                 GenerateNewBlock
@@ -409,6 +316,7 @@ DO
                 CheckConnectedLines
             LOOP
             InGame = False
+            StopDanger
             IF BgMusic(GameMode) THEN _SNDSTOP BgMusic(GameMode)
             IF BgMusic(4) THEN _SNDSTOP BgMusic(4)
             IF GameOver THEN
@@ -418,6 +326,7 @@ DO
                     CASE NORMALMODE: IF Settings.HighscoreNORMAL < Score THEN Settings.HighscoreNORMAL = Score
                     CASE FLASHMODE: IF Settings.HighscoreFLASH < Score THEN Settings.HighscoreFLASH = Score
                 END SELECT
+                SaveSettings
                 ShowEndScreen
             END IF
             GameOver = False
@@ -433,19 +342,16 @@ DO
             PreviousScore = -1
             TotalMerges = 0
             TotalLines = 0
-            NextShade = _CEIL(RND * 3)
+            NextShade = RandomInt(3)
             RedrawBoard
 
             IF Settings.MusicOn AND BgMusic(1) THEN _SNDSTOP BgMusic(1)
             ShowGetReady 3
             IF Settings.MusicOn AND BgMusic(ZENMODE) THEN _SNDVOL BgMusic(ZENMODE), .3: _SNDLOOP BgMusic(ZENMODE)
 
-            InDanger = False
+            StopDanger
+            _KEYCLEAR: PendingKey = ""
             InGame = True
-            IF Settings.MusicOn AND BgMusic(ZENMODE) THEN
-                IF BgMusic(1) THEN _SNDSTOP BgMusic(1)
-                _SNDVOL BgMusic(ZENMODE), .3: _SNDLOOP BgMusic(ZENMODE)
-            END IF
             DO WHILE NOT GameOver AND NOT GameEnded
                 GenerateNewBlock
                 MoveBlock
@@ -454,11 +360,13 @@ DO
                 CheckConnectedLines
             LOOP
             InGame = False
+            StopDanger
             IF BgMusic(ZENMODE) THEN _SNDSTOP BgMusic(ZENMODE)
             IF BgMusic(4) THEN _SNDSTOP BgMusic(4)
             IF GameOver THEN
                 IF Settings.SoundOn AND LineSound THEN _SNDPLAYCOPY LineSound
                 IF Settings.HighscoreFILL < Score THEN Settings.HighscoreFILL = Score
+                SaveSettings
                 ShowEndScreen
             END IF
             GameOver = False
@@ -505,11 +413,11 @@ DO
                         SelectGlobalShade
                     CASE RESETHIGHSCORES
                         REDIM Choices(1 TO 2) AS STRING
-                        REDIM Info(1 TO 2)
+                        REDIM Info(1 TO 2) AS STRING
                         REDIM Tips(1 TO 2) AS LONG
                         Choices(1) = "Reset"
                         Choices(2) = "Cancel"
-                        IF Menu(1, 2, Choices(), Info(), Tips(), 3) = 1 THEN
+                        IF Menu(2, 2, Choices(), Info(), Tips(), 3) = 1 THEN
                             Settings.HighscoreZEN = 0
                             Settings.HighscoreNORMAL = 0
                             Settings.HighscoreFLASH = 0
@@ -517,19 +425,19 @@ DO
                             SettingChoice = SWITCHSOUND
                         END IF
                 END SELECT
+                SaveSettings
             LOOP UNTIL SettingChoice = MAINMENU
         CASE LEAVEGAME
             QuitGame = True
     END SELECT
 LOOP UNTIL QuitGame
 
-ON ERROR GOTO DontSave
-OPEN "shades.dat" FOR BINARY AS #1
-PUT #1, , Settings
-CLOSE #1
-
-DontSave:
+SaveSettings
 SYSTEM
+
+'The settings could not be written (read-only folder, for example): carry on
+SaveFailed:
+RESUME NEXT
 
 Greens:
 DATA 245,245,204
@@ -568,7 +476,7 @@ DATA 735,670,605,540,475,410,345,280,215,150,85,20
 'SUBs and FUNCTIONs ----------------------------------------------------
 
 SUB GenerateNewBlock
-    DIM LineSize AS LONG
+    DIM i AS LONG, k$
     DIM LineStart AS LONG
     DIM LineEnd AS LONG
     DIM TargetLineStart AS LONG
@@ -577,15 +485,16 @@ SUB GenerateNewBlock
     DIM RightSideIncrement AS LONG
 
     'Randomly chooses where the next block will start falling down
-    CurrentColumn = _CEIL(RND * 4)
+    CurrentColumn = RandomInt(4)
     CurrentShade = NextShade
 
     'Randomly chooses the next shade. It is done at this point so
     'that the "next" bar will be displayed correctly across the game screen.
-    NextShade = _CEIL(RND * 3)
+    NextShade = RandomInt(3)
 
     'Block's Y coordinate starts offscreen
     Y = -48: PrevY = Y
+    CurrentRow = 12: AlignedWithRow = False
 
     IF DemoMode THEN EXIT SUB
 
@@ -594,7 +503,6 @@ SUB GenerateNewBlock
         _SNDPLAYCOPY Whistle
     END IF
 
-    LineSize = 600
     LineStart = 0
     LineEnd = 599
     TargetLineStart = (CurrentColumn * BlockWidth) - BlockWidth
@@ -608,7 +516,8 @@ SUB GenerateNewBlock
         LINE (LineStart, 0)-(LineEnd, 15), Shade&(CurrentShade), BF
         LineStart = LineStart + LeftSideIncrement
         LineEnd = LineEnd - RightSideIncrement
-        IF INKEY$ <> "" THEN EXIT FOR
+        k$ = INKEY$
+        IF k$ <> "" THEN PendingKey = k$: EXIT FOR
         UpdateScreen
     NEXT i
     IF BgImage < -1 THEN _PUTIMAGE (0, 0)-(599, 15), BgImage, GameScreen, (0, 0)-(599, 15) ELSE LINE (0, 0)-(599, 15), BackgroundColor, BF
@@ -617,7 +526,7 @@ END SUB
 SUB MoveBlock
     DIM MX AS LONG, MY AS LONG, MB AS LONG 'Mouse X, Y and Button
 
-    DIM k$
+    DIM k$, DropSoundI AS LONG
 
     FadeStep = 0
     Increment = InitialIncrement
@@ -627,7 +536,12 @@ SUB MoveBlock
         'Before moving the block using Increment, check if the movement will
         'cause the block to move to another row. If so, check if such move will
         'cause to block to be put down.
-        IF ConvertYtoRow(Y + Increment) <> ConvertYtoRow(Y) AND NOT AlignedWithRow THEN
+        '
+        'If the block was already aligned, it may have been moved sideways since,
+        'so check for something under it in its current column before going on.
+        IF AlignedWithRow AND BlockIsResting THEN
+            BlockPut = True
+        ELSEIF ConvertYtoRow(Y + Increment) <> ConvertYtoRow(Y) AND NOT AlignedWithRow THEN
             Y = BlockRows(ConvertYtoRow(Y))
             AlignedWithRow = True
         ELSE
@@ -637,22 +551,23 @@ SUB MoveBlock
 
         CurrentRow = ConvertYtoRow(Y)
 
-        IF AlignedWithRow THEN
-            IF CurrentRow > 1 THEN
-                IF Board(CurrentRow - 1, CurrentColumn).State THEN BlockPut = True
-            ELSEIF CurrentRow = 1 THEN
-                BlockPut = True
-            END IF
-        END IF
+        IF AlignedWithRow AND BlockIsResting THEN BlockPut = True
 
         IF BlockPut THEN
             IF GameMode = FILLMODE THEN Score = Score + 5 ELSE Score = Score + 2
-            DropSoundI = _CEIL(RND * 3)
+            DropSoundI = RandomInt(3)
             IF DropSound(DropSoundI) AND Settings.SoundOn AND NOT DemoMode THEN
                 _SNDPLAYCOPY DropSound(DropSoundI)
             END IF
             Board(CurrentRow, CurrentColumn).State = True
             Board(CurrentRow, CurrentColumn).Shade = CurrentShade
+        END IF
+
+        IF DemoMode AND Board(12, CurrentColumn).State THEN
+            'The menu demo filled a column: start over with an empty board
+            ERASE Board
+            RedrawBoard
+            EXIT SUB
         END IF
 
         IF Board(12, CurrentColumn).State = True AND Board(12, CurrentColumn).Shade <> Board(11, CurrentColumn).Shade THEN
@@ -679,13 +594,22 @@ SUB MoveBlock
 
         UpdateScreen
 
-        IF NOT DemoMode AND Increment < BlockHeight THEN k$ = INKEY$
+        IF NOT DemoMode AND Increment < BlockHeight THEN
+            IF PendingKey <> "" THEN
+                k$ = PendingKey
+                PendingKey = ""
+            ELSE
+                k$ = INKEY$
+            END IF
+        END IF
 
         'Emulate arrow keys if mouse was clicked+held+moved on screen
         'Code courtesy of Steve McNeill:
-        WHILE _MOUSEINPUT: WEND
         STATIC OldX, OldY
-        MX = _MOUSEX: MY = _MOUSEY: MB = _MOUSEBUTTON(1)
+        IF NOT DemoMode THEN 'FUNCTION Menu reads the mouse during the demo
+            WHILE _MOUSEINPUT: WEND
+            MX = _MOUSEX: MY = _MOUSEY: MB = _MOUSEBUTTON(1)
+        END IF
 
 
         IF MB THEN
@@ -720,11 +644,7 @@ SUB MoveBlock
                     END IF
                 END IF
             CASE CHR$(27)
-                IF GameMode <> FILLMODE THEN
-                    IF BgMusic(GameMode) THEN _SNDSTOP BgMusic(GameMode)
-                ELSE
-                    IF BgMusic(ZENMODE) THEN _SNDSTOP BgMusic(ZENMODE)
-                END IF
+                IF GameMusic& THEN _SNDSTOP GameMusic&
                 IF BgMusic(4) THEN _SNDSTOP BgMusic(4)
                 REDIM Choices(1 TO 2) AS STRING
                 REDIM Info(1 TO 2) AS STRING
@@ -734,13 +654,8 @@ SUB MoveBlock
                 IF Menu(1, 2, Choices(), Info(), Tips(), 3) = 1 THEN
                     GameEnded = True
                 ELSE
-                    IF GameMode <> FILLMODE THEN
-                        IF Settings.MusicOn AND BgMusic(GameMode) AND NOT InDanger THEN _SNDLOOP BgMusic(GameMode)
-                        IF Settings.MusicOn AND BgMusic(4) AND InDanger THEN _SNDLOOP BgMusic(4)
-                    ELSE
-                        IF Settings.MusicOn AND BgMusic(ZENMODE) AND NOT InDanger THEN _SNDLOOP BgMusic(ZENMODE)
-                        IF Settings.MusicOn AND BgMusic(4) AND InDanger THEN _SNDLOOP BgMusic(4)
-                    END IF
+                    IF Settings.MusicOn AND GameMusic& <> 0 AND NOT InDanger THEN _SNDLOOP GameMusic&
+                    IF Settings.MusicOn AND BgMusic(4) <> 0 AND InDanger THEN _SNDLOOP BgMusic(4)
                 END IF
                 RedrawBoard
                 'CASE " "
@@ -755,8 +670,9 @@ SUB CheckMerge
     DIM YStep AS LONG, AnimationLimit AS LONG
     DIM WatchOutColor AS _BIT, PreviousDest AS LONG
     DIM DangerMessage$
-
-    Merged = False
+    DIM i AS LONG, Merge AS LONG, ShrinkingHeight AS LONG
+    DIM RStep AS SINGLE, GStep AS SINGLE, BStep AS SINGLE
+    DIM RToGo AS SINGLE, GToGo AS SINGLE, BToGo AS SINGLE
 
     AnimationLimit = 60 'Default for NORMALINCREMENT
     SELECT CASE InitialIncrement
@@ -771,7 +687,6 @@ SUB CheckMerge
                 IF GameMode = FILLMODE THEN Score = Score - 5 - CurrentShade * 2 ELSE Score = Score + CurrentShade * 2
                 IF Score < 0 THEN Score = 0
                 IF CurrentShade < 5 THEN
-                    Merged = True
                     TotalMerges = TotalMerges + 1
                     i = CurrentShade
                     RStep = (Shades(i).R - Shades(i + 1).R) / MergeSteps
@@ -835,7 +750,7 @@ SUB CheckMerge
             CheckDanger
         LOOP UNTIL CurrentRow = 1 OR CurrentShade = 5
     END IF
-    _KEYCLEAR
+    KeepLastKey
 END SUB
 
 SUB CheckConnectedLines
@@ -844,13 +759,12 @@ SUB CheckConnectedLines
     'animation:
     DIM WatchOutColor AS _BIT, PreviousDest AS LONG
     DIM DangerMessage$
+    DIM i AS LONG, CurrentMatch AS LONG, MatchLineStart AS LONG, DropSoundI AS LONG
 
-    Matched = False
     DO
         CurrentMatch = CheckMatchingLine%
         IF CurrentMatch = 0 THEN EXIT DO
 
-        Matched = True
         IF GameMode = FILLMODE THEN Score = Score - 40 ELSE Score = Score + 40
         IF Score < 0 THEN Score = 0
 
@@ -887,7 +801,7 @@ SUB CheckConnectedLines
         TotalLines = TotalLines + 1
         RedrawBoard
 
-        DropSoundI = _CEIL(RND * 3)
+        DropSoundI = RandomInt(3)
         IF DropSound(DropSoundI) AND Settings.SoundOn AND NOT DemoMode THEN
             _SNDPLAYCOPY DropSound(DropSoundI)
         END IF
@@ -925,21 +839,6 @@ FUNCTION ConvertYtoRow (CurrentY)
         ConvertYtoRow = 1
     END IF
 END FUNCTION
-
-FUNCTION ConvertXtoCol (CurrentX)
-    'Returns the column on the board being currently hovered
-
-    IF CurrentX >= BlockPos(1) AND CurrentX < BlockPos(2) THEN
-        ConvertXtoCol = 1
-    ELSEIF CurrentX >= BlockPos(2) AND CurrentX < BlockPos(3) THEN
-        ConvertXtoCol = 2
-    ELSEIF CurrentX >= BlockPos(3) AND CurrentX < BlockPos(4) THEN
-        ConvertXtoCol = 3
-    ELSEIF CurrentX >= BlockPos(4) THEN
-        ConvertXtoCol = 4
-    END IF
-END FUNCTION
-
 
 FUNCTION Shade& (CurrentShade)
     Shade& = _RGB32(Shades(CurrentShade).R, Shades(CurrentShade).G, Shades(CurrentShade).B)
@@ -1082,34 +981,26 @@ SUB CheckDanger
     'which means we'll make him a little bit more nervous by
     'switching our soothing bg song to a fast paced circus
     'like melody.
+    'The alarm follows the Sound setting and the song follows the Music setting.
+    'The visual warning is always shown.
+    IF DemoMode THEN EXIT SUB
+
     IF Board(11, 1).State OR Board(11, 2).State OR Board(11, 3).State OR Board(11, 4).State THEN
-        IF Settings.SoundOn AND NOT InDanger AND NOT DemoMode THEN
-            IF Alarm THEN _SNDPLAYCOPY Alarm
+        IF NOT InDanger THEN
+            IF Settings.SoundOn AND Alarm THEN _SNDPLAYCOPY Alarm
             IF Settings.MusicOn THEN
-                IF GameMode <> FILLMODE THEN
-                    IF BgMusic(GameMode) THEN _SNDSTOP BgMusic(GameMode)
-                ELSE
-                    IF BgMusic(ZENMODE) THEN _SNDSTOP BgMusic(ZENMODE)
-                END IF
+                IF GameMusic& THEN _SNDSTOP GameMusic&
                 IF BgMusic(4) THEN _SNDLOOP BgMusic(4)
             END IF
             TIMER(AlertTimer) ON
         END IF
         InDanger = True
-    ELSE
-        IF Settings.MusicOn AND InDanger AND NOT DemoMode THEN
+    ELSEIF InDanger THEN
+        IF Settings.MusicOn THEN
             IF BgMusic(4) THEN _SNDSTOP BgMusic(4)
-            IF GameMode <> FILLMODE THEN
-                IF BgMusic(GameMode) THEN _SNDLOOP BgMusic(GameMode)
-            ELSE
-                IF BgMusic(ZENMODE) THEN _SNDLOOP BgMusic(ZENMODE)
-            END IF
-            TIMER(AlertTimer) OFF
-            _DEST OverlayGraphics
-            CLS , _RGBA32(0, 0, 0, 0)
-            _DEST GameScreen
+            IF GameMusic& THEN _SNDLOOP GameMusic&
         END IF
-        InDanger = False
+        StopDanger
     END IF
 END SUB
 
@@ -1117,26 +1008,26 @@ SUB LoadAssets
     'Loads sound files at startup.
     DIM i AS _BYTE
 
-    LineSound = _SNDOPEN("line.ogg", "SYNC")
-    GameOverSound = _SNDOPEN("gameover.ogg", "SYNC")
-    Whistle = _SNDOPEN("whistle.ogg", "SYNC,VOL")
+    LineSound = _SNDOPEN("assets/line.ogg", "SYNC")
+    GameOverSound = _SNDOPEN("assets/gameover.ogg", "SYNC")
+    Whistle = _SNDOPEN("assets/whistle.ogg", "SYNC,VOL")
     IF Whistle THEN _SNDVOL Whistle, 0.02
 
-    Alarm = _SNDOPEN("alarm.ogg", "SYNC")
-    ShockSound = _SNDOPEN("shock.ogg", "SYNC")
+    Alarm = _SNDOPEN("assets/alarm.ogg", "SYNC")
+    ShockSound = _SNDOPEN("assets/shock.ogg", "SYNC")
 
     FOR i = 1 TO 3
-        IF NOT DropSound(i) THEN DropSound(i) = _SNDOPEN("drop" + TRIM$(i) + ".ogg", "SYNC")
+        IF NOT DropSound(i) THEN DropSound(i) = _SNDOPEN("assets/drop" + TRIM$(i) + ".ogg", "SYNC")
     NEXT i
 
     FOR i = 1 TO 4
-        IF NOT SplashSound(i) THEN SplashSound(i) = _SNDOPEN("water" + TRIM$(i) + ".ogg", "SYNC")
+        IF NOT SplashSound(i) THEN SplashSound(i) = _SNDOPEN("assets/water" + TRIM$(i) + ".ogg", "SYNC")
     NEXT i
 
-    BgMusic(1) = _SNDOPEN("Water_Prelude.ogg", "SYNC,VOL")
-    BgMusic(2) = _SNDOPEN("Crowd_Hammer.ogg", "SYNC,VOL")
-    BgMusic(3) = _SNDOPEN("Upbeat_Forever.ogg", "SYNC,VOL")
-    BgMusic(4) = _SNDOPEN("quick.ogg", "SYNC,VOL")
+    BgMusic(1) = _SNDOPEN("assets/Water_Prelude.ogg", "SYNC,VOL")
+    BgMusic(2) = _SNDOPEN("assets/Crowd_Hammer.ogg", "SYNC,VOL")
+    BgMusic(3) = _SNDOPEN("assets/Upbeat_Forever.ogg", "SYNC,VOL")
+    BgMusic(4) = _SNDOPEN("assets/quick.ogg", "SYNC,VOL")
     IF BgMusic(1) THEN _SNDVOL BgMusic(1), .2
     IF BgMusic(4) THEN _SNDVOL BgMusic(4), .8
 
@@ -1169,6 +1060,8 @@ SUB PrintShadow (x%, y%, Text$, ForeColor&)
 END SUB
 
 SUB SelectGlobalShade
+    DIM i AS LONG
+
     IF Settings.ColorMode = 0 THEN
         GlobalShade = (GlobalShade) MOD MaxShades + 1
     ELSE
@@ -1193,6 +1086,8 @@ SUB PrepareIntro
     'The intro shows the board about to be cleared,
     'which then happens after assets are loaded. The intro
     'is generated using the game engine.
+
+    DIM LoadingMessage$
 
     'DemoMode prevents sounds to be played
     DemoMode = True
@@ -1254,15 +1149,6 @@ SUB Intro
 
 END SUB
 
-SUB HighLightCol (Col AS LONG)
-
-    _DEST OverlayGraphics
-    CLS , _RGBA32(0, 0, 0, 0)
-    LINE (BlockPos(Col), 16)-STEP(BlockWidth, _HEIGHT(0)), _RGBA32(255, 255, 255, 150), BF
-    _DEST GameScreen
-
-END SUB
-
 SUB ShowAlert
     STATIC FadeLevel
     DIM DangerMessage$
@@ -1294,7 +1180,7 @@ SUB ShowGetReady (CountDown AS _BYTE)
         IF i = 1 THEN i$ = "GO!" ELSE i$ = TRIM$(i)
         PrintShadow _WIDTH \ 2 - _PRINTWIDTH(i$) \ 2, _HEIGHT \ 2 - _FONTHEIGHT \ 2 + _FONTHEIGHT, i$, Shade&(5)
         UpdateScreen
-        iSnd = _CEIL(RND * 3): IF DropSound(iSnd) THEN _SNDPLAYCOPY DropSound(iSnd)
+        iSnd = RandomInt(3): IF DropSound(iSnd) AND Settings.SoundOn THEN _SNDPLAYCOPY DropSound(iSnd)
         _DELAY .5
     NEXT i
     _DEST PreviousDest
@@ -1313,6 +1199,11 @@ FUNCTION Menu (CurrentChoice AS _BYTE, MaxChoice AS _BYTE, Choices() AS STRING, 
     DIM ItemShade AS LONG
     DIM ThisItemY AS LONG
     DIM ThisTime AS DOUBLE, StartTime AS DOUBLE, TipShown AS _BIT
+    DIM MouseItem AS LONG, MouseWasDown AS _BYTE, MouseX AS LONG, MouseY AS LONG
+
+    WHILE _MOUSEINPUT: WEND
+    MouseWasDown = _MOUSEBUTTON(1)
+    MouseX = _MOUSEX: MouseY = _MOUSEY
 
     DemoMode = True
     InMenu = True
@@ -1351,6 +1242,21 @@ FUNCTION Menu (CurrentChoice AS _BYTE, MaxChoice AS _BYTE, Choices() AS STRING, 
         END IF
 
         k$ = INKEY$
+
+        'Pointing at an item selects it, clicking confirms it
+        WHILE _MOUSEINPUT
+            MouseItem = MenuItemAt(_MOUSEY, MaxChoice, Choices())
+            IF MouseItem > 0 AND MouseItem <> Choice AND (_MOUSEX <> MouseX OR _MOUSEY <> MouseY OR _MOUSEBUTTON(1)) THEN
+                Choice = MouseItem
+                StartTime = TIMER
+                TipShown = False
+                MenuTip = False
+            END IF
+            MouseX = _MOUSEX: MouseY = _MOUSEY
+            IF _MOUSEBUTTON(1) AND NOT MouseWasDown AND MouseItem > 0 THEN k$ = CHR$(13)
+            MouseWasDown = _MOUSEBUTTON(1)
+        WEND
+
         SELECT CASE k$
             CASE CHR$(0) + CHR$(80) 'Down arrow
                 DO
@@ -1427,12 +1333,7 @@ END FUNCTION
 
 SUB ShowEndScreen
     DIM Message$(1 TO 10), k$, i AS LONG
-    DIM MessageColor AS LONG
-
-    IF InDanger THEN
-        TIMER(AlertTimer) OFF
-        InDanger = False
-    END IF
+    DIM MessageColor AS LONG, MouseWasDown AS _BYTE
 
     _DEST OverlayGraphics
     CLS , _RGBA32(255, 255, 255, 150)
@@ -1444,7 +1345,7 @@ SUB ShowEndScreen
     Message$(6) = TRIM$(TotalMerges)
     Message$(7) = "Lines destroyed:"
     Message$(8) = TRIM$(TotalLines)
-    Message$(10) = "Press ENTER..."
+    Message$(10) = "ENTER or click..."
 
     MessageColor = Shade&(5)
     FOR i = 1 TO UBOUND(message$)
@@ -1458,7 +1359,7 @@ SUB ShowEndScreen
     FOR i = 1 TO _HEIGHT(MainScreen) / 2 STEP BlockHeight / 2
         _LIMIT 60
         _PUTIMAGE , GameScreen
-        _PUTIMAGE (0, _HEIGHT(MainScreen) / 2 - i)-(599, _HEIGHT(MainScreen) / 2 + i), OverlayGraphics
+        _PUTIMAGE (0, _HEIGHT(MainScreen) / 2 - i)-(_WIDTH(MainScreen) - 1, _HEIGHT(MainScreen) / 2 + i), OverlayGraphics
         _DISPLAY
     NEXT i
 
@@ -1468,7 +1369,16 @@ SUB ShowEndScreen
     _DEST GameScreen
 
     _KEYCLEAR
-    k$ = "": WHILE k$ <> CHR$(13): _LIMIT 30: k$ = INKEY$: WEND
+    WHILE _MOUSEINPUT: WEND
+    MouseWasDown = _MOUSEBUTTON(1)
+    DO
+        _LIMIT 30
+        k$ = INKEY$
+        WHILE _MOUSEINPUT
+            IF _MOUSEBUTTON(1) AND NOT MouseWasDown THEN k$ = CHR$(13)
+            MouseWasDown = _MOUSEBUTTON(1)
+        WEND
+    LOOP UNTIL k$ = CHR$(13)
 
 END SUB
 
@@ -1476,3 +1386,88 @@ FUNCTION TRIM$ (Number)
     TRIM$ = LTRIM$(RTRIM$(STR$(Number)))
 END FUNCTION
 
+FUNCTION BlockIsResting
+    'True if the current block is on the ground or on top of another block
+    IF CurrentRow = 1 THEN
+        BlockIsResting = True
+    ELSE
+        BlockIsResting = Board(CurrentRow - 1, CurrentColumn).State
+    END IF
+END FUNCTION
+
+FUNCTION RandomInt (Max AS LONG)
+    'Returns a random whole number from 1 to Max. RND can be exactly 0, but never 1,
+    'so _CEIL(RND * Max) would return 0 once in a while.
+    RandomInt = INT(RND * Max) + 1
+END FUNCTION
+
+SUB StopDanger
+    'Turns off the visual warning
+    DIM PreviousDest AS LONG
+
+    TIMER(AlertTimer) OFF
+    InDanger = False
+    PreviousDest = _DEST
+    _DEST OverlayGraphics
+    CLS , _RGBA32(0, 0, 0, 0)
+    _DEST PreviousDest
+END SUB
+
+FUNCTION GameMusic&
+    'Returns the song for the current game mode. Fill mode shares Zen's.
+    IF GameMode = FILLMODE THEN GameMusic& = BgMusic(ZENMODE) ELSE GameMusic& = BgMusic(GameMode)
+END FUNCTION
+
+SUB ChooseSaveFile
+    'Settings and highscores are kept next to the program, except in the macOS app
+    '(tools/make_macos_app.sh): changing files inside it breaks its signature, and
+    'installing a new version would delete them.
+    DIM Folder AS STRING
+
+    SaveFile = "shades.dat"
+    IF INSTR(_OS$, "MACOSX") = 0 OR _FILEEXISTS("../Info.plist") = 0 THEN EXIT SUB
+
+    Folder = ENVIRON$("HOME") + "/Library/Application Support/Cloned Shades"
+    ON ERROR GOTO SaveFailed
+    IF _DIREXISTS(Folder) = 0 THEN MKDIR Folder
+    ON ERROR GOTO 0
+    SaveFile = Folder + "/shades.dat"
+END SUB
+
+SUB SaveSettings
+    DIM FileNum AS LONG
+
+    ON ERROR GOTO SaveFailed
+    FileNum = FREEFILE
+    OPEN SaveFile FOR BINARY AS #FileNum
+    PUT #FileNum, , Settings
+    CLOSE #FileNum
+    ON ERROR GOTO 0
+END SUB
+
+FUNCTION MenuItemAt (WindowY AS LONG, MaxChoice AS _BYTE, Choices() AS STRING)
+    'Returns the available menu item at this height in the window, or 0.
+    'Uses the same positions as ShowCurrentChoice in FUNCTION Menu.
+    CONST ItemHeight = 16
+    DIM FirstY AS LONG, Item AS LONG
+
+    FirstY = _HEIGHT(OverlayGraphics) / 2 - (ItemHeight * MaxChoice + ItemHeight) / 2 + ItemHeight
+    Item = INT((WindowY * _HEIGHT(OverlayGraphics) / _HEIGHT(MainScreen) - FirstY) / ItemHeight) + 1
+    IF Item < 1 OR Item > MaxChoice THEN EXIT FUNCTION
+    IF RIGHT$(Choices(Item), 1) <> CHR$(0) THEN MenuItemAt = Item
+END FUNCTION
+
+SUB KeepLastKey
+    'Empties the keyboard buffer after an animation, keeping the last sideways move
+    'or ESC for the next block. Down is left out: holding it to drop a block repeats
+    'the key, and the next block would drop right away too.
+    DIM k$
+
+    IF DemoMode THEN _KEYCLEAR: EXIT SUB
+    DO
+        k$ = INKEY$
+        SELECT CASE k$
+            CASE CHR$(0) + CHR$(75), CHR$(0) + CHR$(77), CHR$(27): PendingKey = k$
+        END SELECT
+    LOOP UNTIL k$ = ""
+END SUB

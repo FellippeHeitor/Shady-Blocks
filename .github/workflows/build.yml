@@ -1,0 +1,138 @@
+# Tests and builds Cloned Shades for Windows, macOS and Linux with QB64 Phoenix Edition.
+# Every push to master and every pull request uploads the builds as workflow artifacts.
+# Pushing a tag like v1.1 also attaches them to a GitHub release.
+name: Build
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  QB64PE_VERSION: 4.8.1
+  MACOSX_DEPLOYMENT_TARGET: '11.0'
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, system: linux, name: linux-x64 }
+          - { os: macos-latest, system: macos, name: macos-apple-silicon }
+          - { os: macos-15-intel, system: macos, name: macos-intel }
+          - { os: windows-latest, system: windows, name: windows-x64 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install QB64-PE
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          case "$SYSTEM" in
+            linux) FILE="qb64pe_lnx-x64-$QB64PE_VERSION.tar.gz" ;;
+            macos) FILE="qb64pe_osx-$QB64PE_VERSION.tar.gz" ;;
+            windows) FILE="qb64pe_win-x64-$QB64PE_VERSION.7z" ;;
+          esac
+          cd "$RUNNER_TEMP"
+          gh release download "v$QB64PE_VERSION" --repo QB64-Phoenix-Edition/QB64pe -p "$FILE"
+          case "$SYSTEM" in
+            linux)
+              tar xzf "$FILE"
+              mkdir -p ~/.local/share/applications
+              qb64pe/setup_lnx.sh dont_run
+              test -x qb64pe/qb64pe ;;
+            macos)
+              tar xzf "$FILE"
+              sh qb64pe/setup_osx.command dont_run
+              test -x qb64pe/qb64pe ;;
+            windows)
+              7z x "$FILE" > /dev/null
+              test -f qb64pe/qb64pe.exe ;;
+          esac
+
+      - name: Check the game rules
+        if: matrix.system != 'windows'
+        run: tools/test_board.sh "$RUNNER_TEMP/qb64pe/qb64pe"
+
+      - name: Build (Linux)
+        if: matrix.system == 'linux'
+        run: |
+          mkdir -p dist/ClonedShades
+          "$RUNNER_TEMP/qb64pe/qb64pe" -x "$PWD/shades.bas" -o "$PWD/dist/ClonedShades/shades"
+          cp -R assets README.md CHANGELOG.md LICENSE credits.txt dist/ClonedShades/
+          tar czf "dist/ClonedShades-${{ matrix.name }}.tar.gz" -C dist ClonedShades
+
+      # Starts the packaged game from another folder, and keeps a picture of it
+      - name: Try the package (Linux)
+        if: matrix.system == 'linux'
+        run: |
+          sudo apt-get install -y xvfb imagemagick > /dev/null
+          mkdir "$RUNNER_TEMP/try"
+          tar xzf dist/ClonedShades-*.tar.gz -C "$RUNNER_TEMP/try"
+          cd /
+          xvfb-run -a -s "-screen 0 1280x1024x24" sh -c '
+            "$RUNNER_TEMP/try/ClonedShades/shades" & GAME=$!
+            sleep 15
+            kill -0 $GAME || { echo "The game closed by itself"; exit 1; }
+            import -window root "$RUNNER_TEMP/linux.png"
+            kill $GAME'
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.system == 'linux'
+        with:
+          name: screenshot-linux
+          path: ${{ runner.temp }}/linux.png
+
+      - name: Build (macOS)
+        if: matrix.system == 'macos'
+        run: |
+          tools/make_macos_app.sh "$RUNNER_TEMP/qb64pe/qb64pe"
+          ditto -c -k --keepParent "dist/Cloned Shades.app" "dist/ClonedShades-${{ matrix.name }}.zip"
+
+      - name: Build (Windows)
+        if: matrix.system == 'windows'
+        run: |
+          mkdir -p dist/ClonedShades
+          "$RUNNER_TEMP/qb64pe/qb64pe.exe" -x "$(cygpath -w "$PWD/shades.bas")" -o "$(cygpath -w "$PWD/dist/ClonedShades/shades.exe")"
+          test -f dist/ClonedShades/shades.exe
+          cp -R assets README.md CHANGELOG.md LICENSE credits.txt dist/ClonedShades/
+          (cd dist && 7z a "ClonedShades-${{ matrix.name }}.zip" ClonedShades > /dev/null)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClonedShades-${{ matrix.name }}
+          path: dist/ClonedShades-*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: ClonedShades-*
+          merge-multiple: true
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The notes are this version's section of the changelog
+          awk -v version="${GITHUB_REF_NAME#v}" '/^## / { found = ($2 == version); next } found' CHANGELOG.md > notes.md
+          grep -q . notes.md || { echo "CHANGELOG.md has no section for $GITHUB_REF_NAME"; exit 1; }
+          gh release create "$GITHUB_REF_NAME" dist/* --title "Cloned Shades ${GITHUB_REF_NAME#v}" --notes-file notes.md
