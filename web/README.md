@@ -15,7 +15,7 @@ Then open http://localhost:8000. Upstream QBJS needs a newer Node than 22, or `n
 | `platform.js` | What QBJS lacks: keeps `shades.dat` in the browser's storage, queues mouse and finger events, fits the screen, waits for the fonts. |
 | `index.html` | The page. It waits for a tap, since browsers only allow sound after one. |
 | `check.js` | Plays the build in headless Chrome: `node web/check.js dist/web [screenshot folder]`. About 30 seconds. |
-| `project.sh` | Packs the game as `dist/shades-web.zip`, to play at `https://qbjs.org/?mode=auto&src=<address of the zip>`. |
+| `project.sh` | Packs the game as `web/shades-web.zip`, to play at `https://qbjs.org/?mode=auto&src=<address of the zip>`. |
 | `qbjs-org.js` | Only for qbjs.org: covers its page with the game, and plays the long songs from GitHub to keep the zip small. |
 
 ## Rules for the code

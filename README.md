@@ -15,7 +15,7 @@ Choose where each falling block lands.
 | Move left or right | Left, Right | Press and slide sideways |
 | Drop | Down | Press and hold still to speed it up |
 | Menus | Up, Down, Enter | Point and click, or tap |
-| Pause | Esc | |
+| Pause | Esc | Button in the top right corner |
 
 ## Installing
 
@@ -28,7 +28,7 @@ Download the file for your system from the [releases page](https://github.com/Fe
 ## Modes
 
 - **Classic:** score by merging blocks and clearing rows, at one of three speeds: Zen, Normal or Flash.
-- **Fill:** the opposite. Pile blocks up and avoid merging, because merges and rows cost points.
+- **Fill:** the opposite. Pile blocks up and avoid merging, because merges and rows cost points. The game ends when a column reaches the top, with a bonus for each cell you filled.
 
 Settings and highscores are saved in `shades.dat`, next to the program. The macOS app keeps them in `~/Library/Application Support/Cloned Shades` instead.
 

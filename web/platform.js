@@ -57,6 +57,12 @@ const Platform = window.ShadesPlatform || (function () { // only once, even if t
     QB.func__MouseY = () => now.y;
     QB.func__MouseButton = button => button === 1 ? now.down : 0;
 
+    // Stopping a song that is still starting is not a mistake
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+        return play.apply(this, arguments).catch(error => { if (error.name !== "AbortError") throw error; });
+    };
+
     // Holding a finger down is a move in the game: no menu, magnifier or text selection
     addEventListener("contextmenu", event => event.preventDefault());
     const style = document.createElement("style");

@@ -146,6 +146,21 @@ SUB RemoveLine (FirstRow AS LONG)
     NEXT Column
 END SUB
 
+FUNCTION FilledCells&
+    DIM Row AS LONG, Column AS LONG, Count AS LONG
+
+    FOR Row = 1 TO Rows
+        FOR Column = 1 TO Columns
+            IF Board(Row, Column).State THEN Count = Count + 1
+        NEXT Column
+    NEXT Row
+    FilledCells& = Count
+END FUNCTION
+
+FUNCTION FillBonus&
+    FillBonus& = FilledCells& * Modes(GameMode).FillPoints
+END FUNCTION
+
 FUNCTION BoardInDanger&
     'True if any pile is 11 blocks high
     DIM Column AS LONG

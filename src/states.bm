@@ -146,12 +146,21 @@ SUB TickFall
         CASE ArrowKey$("K"): Moved = MoveSideways&(-1)
         CASE ArrowKey$("M"): Moved = MoveSideways&(1)
         CASE CHR$(27)
-            StopGameSongs
-            OpenMenu PAUSEMENU, 1
+            PauseGame
             EXIT SUB
     END SELECT
     ReadPointer
+    IF PauseAsked THEN
+        PauseGame
+        EXIT SUB
+    END IF
     MoveBlock
+END SUB
+
+SUB PauseGame
+    PauseAsked = False
+    StopGameSongs
+    OpenMenu PAUSEMENU, 1
 END SUB
 
 SUB MoveBlock
@@ -267,6 +276,7 @@ SUB EndGame
     END IF
     GameOver = False
     IF Modes(GameMode).AvoidMerges THEN PlaySound LineSound ELSE PlaySound GameOverSound
+    AddPoints FillBonus&
     KeepHighscore GameMode, Score
     SaveSettings
     SetState ENDSCREEN

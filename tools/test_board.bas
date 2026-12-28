@@ -105,6 +105,14 @@ Score = 3
 ScoreLine
 Check "fill: the score never goes below zero", Score, 0
 
+NewTest FILLMODE
+FOR r = 1 TO 12: Place r, 2, 1: NEXT
+Check "fill: cells filled", FilledCells&, 12
+Check "fill: bonus", FillBonus&, 120
+NewTest ZENMODE
+Place 1, 1, 1
+Check "no bonus in the other modes", FillBonus&, 0
+
 'Rows
 Check "row 1", RowAt&(735), 1
 Check "row 12", RowAt&(-48), 12

@@ -37,6 +37,11 @@ FIXES = [
     # The random numbers start before the intro, and it goes straight to the menu
     ("LoadSounds\nPlayIntro\n\nNextShade = RandomInt&(3)\n", "RANDOMIZE TIMER\nLoadSounds\nNextShade = RandomInt&(3)\nPlayIntro\n"),
     ("_DEST GameScreen\nUpdateScreen\n\nRANDOMIZE TIMER\n", "_DEST GameScreen\n"),
+    # Fill mode ends with a bonus for each filled cell, and tells how full the board is
+    ("        KeepHighscore GameMode, Score\n", "        IF Modes(GameMode).AvoidMerges THEN Score = Score + 10 * TestFilled&\n        KeepHighscore GameMode, Score\n"),
+    ("    IF Modes(GameMode).AvoidMerges <> 0 AND Score > 0 THEN Text(1) = \"YOU WIN!\" ELSE Text(1) = \"GAME OVER\"\n", "    IF Modes(GameMode).AvoidMerges THEN Text(1) = TRIM$(INT(TestFilled& * 100 / 48)) + \"% FILLED!\" ELSE Text(1) = \"GAME OVER\"\n"),
+    ("    'The message opens up from the middle of the window\n", "    IF Modes(GameMode).AvoidMerges THEN _FONT 8: PrintCentered 34, \"Fill bonus: \" + TRIM$(10 * TestFilled&), _RGB32(0, 0, 0): _FONT 16\n"),
+    ("SUB PauseGame\n", "FUNCTION TestFilled&\n    DIM r AS LONG, c AS LONG, n AS LONG\n    FOR r = 1 TO 12: FOR c = 1 TO 4: n = n - (Board(r, c).State <> 0): NEXT: NEXT\n    TestFilled& = n\nEND FUNCTION\n\nSUB PauseGame\n"),
     # Quitting is over at once
     ("        DropBlock\n", "        DropBlock\n        IF GameEnded THEN EXIT DO\n"),
 ]
@@ -175,6 +180,7 @@ def testable(text):
     for a, b in (("PLAYCOPY", "Play"), ("VOL", "Vol"), ("LOOP", "Loop"), ("STOP", "Stop")):
         text = swap(r"\b_SND" + a + r"\b", "Test" + b, text)
     text = re.sub(r"\b_(ICON \w+|SCREENMOVE _MIDDLE)", "TestClock = TestClock", text)
+    text = re.sub(r"(?m)^    DrawPauseButton$", "", text) # not in the earlier version
     one_loop = "SUB Advance" in text # animations are counted in ticks of the clock
     trace = TRACE.replace("@STEP", "TestStep = TickTime#" if one_loop else "")
     return text + trace.replace("@PLAYING", "InGame AND State <> INMENU" if one_loop else "InGame AND NOT InMenu")

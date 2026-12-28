@@ -150,6 +150,16 @@ async function phone(alone) {
         report(b.score > before && b.y < 60, "phone: the next block waits for a new press", `y ${b.y}`);
         await start(2); await p.inside("sub_SetState(3); 0"); await down(100); await slide(100, 165, 50); await up(); await p.until("State === 4"); await wait(100);
         report((await at()).col === 3, "phone: a swipe while a block appears counts", "column " + (await at()).col);
+        // Pause button, and the end of Fill mode
+        await start(1); await tap(361, 191); report(await p.until("CurrentMenu === 5 && State === 1"), "phone: the button pauses the game"); await p.shot("phone-pause");
+        await tap(...await p.item(2)); report(await p.until("State === 4"), "phone: a tap resumes it");
+        await start(1); await down(361); await up(); report(await p.inside("State") === 4, "phone: a tap below the button doesn't pause");
+        await start(1); await tap(361, 191); await p.until("State === 1"); await tap(...await p.item(1)); report(await p.until("CurrentMenu === 1 && !InGame"), "phone: a tap quits it");
+        await p.inside("sub_StartGame(4); 0"); await start(1);
+        await p.inside("for (let r = 1; r <= 11; r++) { const b = QB.arrayValue(Board, [r, 1]).value; b.State = -1; b.Shade = r % 2 + 3; } Score = 7; 0");
+        report(await p.until("State === 7", 6000), "phone: Fill mode ends at the top"); await wait(500); await p.shot("phone-fill");
+        report(await p.inside("Score") === 7 + 5 + 120 && await p.inside("Settings.HighscoreFILL") === 132, "phone: with a bonus for 12 filled cells", "score " + await p.inside("Score"));
+        await tap(195, 400); await p.until("State === 1"); await p.inside("sub_StartGame(1); 0"); await p.until("State === 4");
         // How fast it goes is measured alone, once the desktop checks are over
         await alone;
         for (const rate of [1, 4, 6]) {

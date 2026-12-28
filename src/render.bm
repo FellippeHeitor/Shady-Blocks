@@ -239,8 +239,14 @@ SUB DrawEndScreen
     PreviousDest = _DEST
     _DEST OverlayGraphics
     CLS , _RGBA32(255, 255, 255, 150)
-    IF Modes(GameMode).AvoidMerges <> 0 AND Score > 0 THEN PrintCentered 16, "YOU WIN!", Shade&(5) ELSE PrintCentered 16, "GAME OVER", Shade&(5)
-    _FONT 8
+    IF Modes(GameMode).AvoidMerges THEN
+        PrintCentered 16, TRIM$(INT(FilledCells& * 100 / (Rows * Columns))) + "% FILLED!", Shade&(5)
+        _FONT 8
+        PrintCentered 34, "Fill bonus: " + TRIM$(FillBonus&), _RGB32(0, 0, 0)
+    ELSE
+        PrintCentered 16, "GAME OVER", Shade&(5)
+        _FONT 8
+    END IF
     PrintCentered 48, "Your score:", _RGB32(0, 0, 0)
     PrintCentered 64, TRIM$(Score), _RGB32(0, 0, 0)
     PrintCentered 80, "Merged blocks:", _RGB32(0, 0, 0)
@@ -280,7 +286,16 @@ SUB DrawInfo
         PrintShadow 15, 32, "You beat the highscore!", _RGB32(255, 255, 255)
     END IF
     _FONT 16
+    DrawPauseButton
     _DEST PreviousDest
+END SUB
+
+SUB DrawPauseButton
+    'In the middle of its corner of InfoScreen, which is half the size of the game screen
+    LINE (271, 15)-(275, 29), _RGBA32(170, 170, 170, 170), BF
+    LINE (280, 15)-(284, 29), _RGBA32(170, 170, 170, 170), BF
+    LINE (270, 14)-(274, 28), _RGB32(255, 255, 255), BF
+    LINE (279, 14)-(283, 28), _RGB32(255, 255, 255), BF
 END SUB
 
 FUNCTION MenuItemY& (Item AS LONG)

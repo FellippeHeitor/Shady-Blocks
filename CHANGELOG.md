@@ -4,6 +4,8 @@
 
 - The game also runs in the browser, on computers and phones, from the same source code.
 - New mouse and touch controls: press and slide sideways to move a block, or hold still to speed it up. They replace dragging.
+- A pause button in the top right corner, for playing without a keyboard.
+- Fill mode ends with a bonus of 10 points for each filled cell, and tells how full the board is instead of "YOU WIN!".
 - Everything is drawn again in each frame: the bar with the next color no longer gets holes when a block passes, or disappears after a pause.
 - The blocks behind the menus change color together, and carry on when another menu opens.
 - The source code is now split into files by what they do, in the `src` folder.

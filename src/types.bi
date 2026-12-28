@@ -28,6 +28,7 @@ CONST HoldTicks = 15 'holding still this long speeds up the block
 CONST HoldSpeed = 30 'pixels per tick
 CONST SwipeStep = 90 'for each column
 CONST StillRange = 16 'moving more than this is a swipe
+CONST PauseButtonSize = 90 'the corner where a tap pauses the game
 CONST RELEASED = 0, PRESSED = 1, SWIPING = 2 'values of Pointer
 
 CONST MAINMENU = 1, SKILLMENU = 2, SETTINGSMENU = 3, RESETMENU = 4, PAUSEMENU = 5
@@ -61,6 +62,7 @@ TYPE ModeType
     MergePoints AS LONG
     ShadePoints AS LONG 'per shade of the merging blocks, added to MergePoints
     LinePoints AS LONG
+    FillPoints AS LONG 'at the end, for each cell with a block
 END TYPE
 
 TYPE SettingsFile 'the layout of shades.dat
@@ -93,6 +95,7 @@ DIM SHARED CurrentMenu AS LONG, MenuChoice AS LONG, MenuSize AS LONG
 DIM SHARED MenuText(1 TO 7) AS STRING, MenuInfo(1 TO 7) AS STRING, MenuAvailable(1 TO 7) AS LONG
 DIM SHARED MouseX AS LONG, MouseY AS LONG, MouseWasDown AS LONG 'when last read by a menu
 DIM SHARED Pointer AS LONG, PointerX AS LONG, SwipeX AS LONG, HeldTicks AS LONG 'see ReadPointer
+DIM SHARED PressedPause AS LONG, PauseAsked AS LONG
 DIM SHARED PendingKey AS STRING 'pressed during an animation, for the next block
 DIM SHARED Settings AS SettingsFile, SaveFile AS STRING
 
