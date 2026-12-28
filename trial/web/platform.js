@@ -47,5 +47,11 @@ const Platform = window.ShadesPlatform || (function () { // only once, even if t
         canvas.style.height = Math.floor(canvas.height * scale) + "px";
     }
     addEventListener("resize", fitScreen);
+    const screen = QB.sub_Screen; // SCREEN can change the shape
+    QB.sub_Screen = function () {
+        const result = screen.apply(QB, arguments);
+        fitScreen();
+        return result;
+    };
     return window.ShadesPlatform = { fitScreen };
 })();

@@ -35,3 +35,7 @@ python3 -m http.server 8000 -d dist/trial
 Then open http://localhost:8000. Upstream QBJS needs a newer Node than 22, or `node --js-regexp-modifiers`.
 
 `trial/check.js` runs the automatic checks. The "language" lines in the table above are expected to fail.
+
+## On a phone
+
+[Play it on qbjs.org](https://qbjs.org/?mode=auto&src=https://raw.githubusercontent.com/FellippeHeitor/Cloned-Shades/v2-trial/trial/shades-trial.zip). Tap a column to move the block there, and swipe down to drop it. After changing the trial, run `trial/project.sh` to pack it again.
