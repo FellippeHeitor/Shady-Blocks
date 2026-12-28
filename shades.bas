@@ -97,6 +97,7 @@ DIM SHARED AlertTimer AS LONG, TotalMerges AS LONG
 DIM SHARED TotalLines AS LONG
 DIM SHARED InGame AS _BYTE, InitialIncrement AS LONG
 DIM SHARED GameMode AS _BYTE, InWatchOut AS _BIT
+DIM SHARED PendingKey AS STRING 'Pressed during an animation, for the next block
 
 'Variables for screen pages:
 DIM SHARED InfoScreen AS LONG
@@ -303,6 +304,7 @@ DO
             IF Settings.MusicOn AND BgMusic(GameMode) THEN _SNDVOL BgMusic(GameMode), .3: _SNDLOOP BgMusic(GameMode)
 
             StopDanger
+            _KEYCLEAR: PendingKey = ""
             InGame = True
             DO WHILE NOT GameOver AND NOT GameEnded
                 GenerateNewBlock
@@ -346,6 +348,7 @@ DO
             IF Settings.MusicOn AND BgMusic(ZENMODE) THEN _SNDVOL BgMusic(ZENMODE), .3: _SNDLOOP BgMusic(ZENMODE)
 
             StopDanger
+            _KEYCLEAR: PendingKey = ""
             InGame = True
             DO WHILE NOT GameOver AND NOT GameEnded
                 GenerateNewBlock
@@ -471,7 +474,7 @@ DATA 735,670,605,540,475,410,345,280,215,150,85,20
 'SUBs and FUNCTIONs ----------------------------------------------------
 
 SUB GenerateNewBlock
-    DIM i AS LONG
+    DIM i AS LONG, k$
     DIM LineStart AS LONG
     DIM LineEnd AS LONG
     DIM TargetLineStart AS LONG
@@ -511,7 +514,8 @@ SUB GenerateNewBlock
         LINE (LineStart, 0)-(LineEnd, 15), Shade&(CurrentShade), BF
         LineStart = LineStart + LeftSideIncrement
         LineEnd = LineEnd - RightSideIncrement
-        IF INKEY$ <> "" THEN EXIT FOR
+        k$ = INKEY$
+        IF k$ <> "" THEN PendingKey = k$: EXIT FOR
         UpdateScreen
     NEXT i
     IF BgImage < -1 THEN _PUTIMAGE (0, 0)-(599, 15), BgImage, GameScreen, (0, 0)-(599, 15) ELSE LINE (0, 0)-(599, 15), BackgroundColor, BF
@@ -588,7 +592,14 @@ SUB MoveBlock
 
         UpdateScreen
 
-        IF NOT DemoMode AND Increment < BlockHeight THEN k$ = INKEY$
+        IF NOT DemoMode AND Increment < BlockHeight THEN
+            IF PendingKey <> "" THEN
+                k$ = PendingKey
+                PendingKey = ""
+            ELSE
+                k$ = INKEY$
+            END IF
+        END IF
 
         'Emulate arrow keys if mouse was clicked+held+moved on screen
         'Code courtesy of Steve McNeill:
@@ -737,7 +748,7 @@ SUB CheckMerge
             CheckDanger
         LOOP UNTIL CurrentRow = 1 OR CurrentShade = 5
     END IF
-    _KEYCLEAR
+    KeepLastKey
 END SUB
 
 SUB CheckConnectedLines
@@ -1427,3 +1438,18 @@ FUNCTION MenuItemAt (WindowY AS LONG, MaxChoice AS _BYTE, Choices() AS STRING)
     IF Item < 1 OR Item > MaxChoice THEN EXIT FUNCTION
     IF RIGHT$(Choices(Item), 1) <> CHR$(0) THEN MenuItemAt = Item
 END FUNCTION
+
+SUB KeepLastKey
+    'Empties the keyboard buffer after an animation, keeping the last sideways move
+    'or ESC for the next block. Down is left out: holding it to drop a block repeats
+    'the key, and the next block would drop right away too.
+    DIM k$
+
+    IF DemoMode THEN _KEYCLEAR: EXIT SUB
+    DO
+        k$ = INKEY$
+        SELECT CASE k$
+            CASE CHR$(0) + CHR$(75), CHR$(0) + CHR$(77), CHR$(27): PendingKey = k$
+        END SELECT
+    LOOP UNTIL k$ = ""
+END SUB
