@@ -103,6 +103,10 @@ server.listen(0, "127.0.0.1", async () => {
                 report(v.col === 2 && v.y - w.y < 200, "a slow swipe doesn't speed up the block", `column ${v.col}, moved ${Math.round(v.y - w.y)}`);
                 await shot("phone");
                 // Holding speeds up the block, in its column, until the finger lifts or it lands
+                await start(0); await touch("touchStart", 100, 300); await slide(100, 165, 100); const s1 = await peek(); await wait(700); const s2 = await peek(); await touch("touchEnd");
+                report(s2.col === 1 && s2.y - s1.y < 200, "holding still after a swipe doesn't speed up the block", `moved ${Math.round(s2.y - s1.y)}`);
+                await start(0); await touch("touchStart", 100, 300); await slide(100, 120, 100); const p1 = await peek(); await wait(700); const p2 = await peek(); await touch("touchEnd");
+                report(p2.col === 0 && p2.y - p1.y < 200, "nor after a swipe too short to move it", `moved ${Math.round(p2.y - p1.y)}`);
                 await start(0); const a = await peek(); await touch("touchStart", 50, 300); await touch("touchEnd"); await wait(300); const b = await peek();
                 report(b.col === 0 && b.y - a.y < 120, "a tap doesn't speed up the block", `moved ${Math.round(b.y - a.y)}`);
                 await start(0); await touch("touchStart", 50, 300); await wait(320); await touch("touchMove", 80, 330); await wait(200); const h = await peek();

@@ -6,7 +6,7 @@ OPTION _EXPLICIT
 CONST BoardW = 600, BoardH = 800, BlockW = 150, BlockH = 66
 CONST FallSeconds = 4, DropSeconds = .25
 CONST HoldDelay = .25, HoldSeconds = .6 'holding the finger or button still speeds up the block
-CONST SwipeStep = 90, StillRange = 12 'swipe this far for each column; less than this counts as still
+CONST SwipeStep = 90, StillRange = 16 'swipe this far for each column; moving more than StillRange starts a swipe
 
 TYPE SettingsFile 'the same layout as shades.dat in 1.x
     ID AS STRING * 13
@@ -24,7 +24,7 @@ DIM SHARED MainScreen AS LONG, GameScreen AS LONG, Background AS LONG
 DIM SHARED DropSound AS LONG, Music AS LONG
 DIM SHARED BlockCol AS LONG, BlockY AS SINGLE, BlockShade AS LONG, Dropping AS LONG
 DIM SHARED Score AS LONG, Pressing AS LONG, HeldFor AS SINGLE
-DIM SHARED SwipeX AS LONG, StillX AS LONG, StillY AS LONG
+DIM SHARED SwipeX AS LONG
 DIM Before AS DOUBLE, Now AS DOUBLE, Elapsed AS DOUBLE, k AS LONG
 
 MainScreen = _NEWIMAGE(BoardW, BoardH, 32)
@@ -89,10 +89,11 @@ SUB Land
 END SUB
 
 SUB ReadPointer (Elapsed AS DOUBLE)
-    'Mouse or finger: a press sets the starting point, moving sideways from there moves
-    'the block, and holding still speeds it up.
-    'Pressing is 0 when up, 1 when down, and 2 when still down from the last block.
-    DIM x AS LONG, y AS LONG
+    'Mouse or finger: a press sets the starting point. Moving sideways from there is a
+    'swipe, which moves the block. Holding still speeds the block up instead.
+    'Pressing is 0 when up, 1 when down, and 2 when it can't speed up the block until
+    'released: it became a swipe, or it's still down from the last block.
+    DIM x AS LONG
 
     DO WHILE _MOUSEINPUT: LOOP
     IF _MOUSEBUTTON(1) = 0 THEN
@@ -102,39 +103,35 @@ SUB ReadPointer (Elapsed AS DOUBLE)
     END IF
 
     x = _MOUSEX
-    y = _MOUSEY
     IF Pressing = 0 THEN
         Pressing = 1
         SwipeX = x
-        StillX = x
-        StillY = y
         EXIT SUB
     END IF
+
+    IF Pressing = 1 THEN
+        IF HeldFor < HoldDelay THEN
+            IF ABS(x - SwipeX) > StillRange THEN Pressing = 2 ELSE HeldFor = HeldFor + Elapsed
+            IF HeldFor >= HoldDelay THEN SwipeX = x
+        ELSEIF ABS(x - SwipeX) >= SwipeStep THEN
+            Pressing = 2 'fingers drift, so it takes a whole step to stop speeding up
+        END IF
+    END IF
+    IF Pressing = 1 THEN EXIT SUB
+    HeldFor = 0
 
     DO WHILE x - SwipeX >= SwipeStep AND BlockCol < 3
         SwipeX = SwipeX + SwipeStep
         BlockCol = BlockCol + 1
-        HeldFor = 0
     LOOP
     DO WHILE SwipeX - x >= SwipeStep AND BlockCol > 0
         SwipeX = SwipeX - SwipeStep
         BlockCol = BlockCol - 1
-        HeldFor = 0
     LOOP
     'At the edge of the board the starting point stays with the finger, so that turning
     'back takes a single step
     IF BlockCol = 3 AND x > SwipeX THEN SwipeX = x
     IF BlockCol = 0 AND x < SwipeX THEN SwipeX = x
-
-    'Once it speeds up, only a whole step sideways stops it: fingers drift
-    IF HeldFor < HoldDelay AND (ABS(x - StillX) > StillRange OR ABS(y - StillY) > StillRange) THEN
-        StillX = x
-        StillY = y
-        HeldFor = 0
-    ELSEIF Pressing = 1 THEN
-        HeldFor = HeldFor + Elapsed
-        IF HeldFor >= HoldDelay AND HeldFor - Elapsed < HoldDelay THEN SwipeX = x
-    END IF
 END SUB
 
 SUB DrawFrame
