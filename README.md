@@ -49,3 +49,7 @@ To make the macOS app, run `tools/make_macos_app.sh path/to/qb64pe`. To check th
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version
 - [docs/RETROSPECTIVE.md](https://github.com/FellippeHeitor/Cloned-Shades/blob/master/docs/RETROSPECTIVE.md): a critical look back at how 1.0 was made
 - [credits.txt](credits.txt): music and sound effects
+
+## Licence
+
+The game's code is under the [MIT licence](LICENSE). The music and sound effects belong to their authors and keep their own terms, listed in [credits.txt](credits.txt).

@@ -70,7 +70,7 @@ jobs:
         run: |
           mkdir -p dist/ClonedShades
           "$RUNNER_TEMP/qb64pe/qb64pe" -x "$PWD/shades.bas" -o "$PWD/dist/ClonedShades/shades"
-          cp -R assets README.md CHANGELOG.md credits.txt dist/ClonedShades/
+          cp -R assets README.md CHANGELOG.md LICENSE credits.txt dist/ClonedShades/
           tar czf "dist/ClonedShades-${{ matrix.name }}.tar.gz" -C dist ClonedShades
 
       # Starts the packaged game from another folder, and keeps a picture of it
@@ -106,7 +106,7 @@ jobs:
           mkdir -p dist/ClonedShades
           "$RUNNER_TEMP/qb64pe/qb64pe.exe" -x "$(cygpath -w "$PWD/shades.bas")" -o "$(cygpath -w "$PWD/dist/ClonedShades/shades.exe")"
           test -f dist/ClonedShades/shades.exe
-          cp -R assets README.md CHANGELOG.md credits.txt dist/ClonedShades/
+          cp -R assets README.md CHANGELOG.md LICENSE credits.txt dist/ClonedShades/
           (cd dist && 7z a "ClonedShades-${{ matrix.name }}.zip" ClonedShades > /dev/null)
 
       - uses: actions/upload-artifact@v4

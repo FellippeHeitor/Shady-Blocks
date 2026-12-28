@@ -37,7 +37,7 @@ cp "$WORK/shades" "$APP/Contents/MacOS/shades"
 cp -R assets "$APP/Contents/Resources/assets"
 ln -s ../Resources/assets "$APP/Contents/MacOS/assets"
 cp "$WORK/shades.icns" "$APP/Contents/Resources/shades.icns"
-cp credits.txt "$APP/Contents/Resources/"
+cp LICENSE credits.txt "$APP/Contents/Resources/"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
