@@ -592,9 +592,11 @@ SUB MoveBlock
 
         'Emulate arrow keys if mouse was clicked+held+moved on screen
         'Code courtesy of Steve McNeill:
-        WHILE _MOUSEINPUT: WEND
         STATIC OldX, OldY
-        MX = _MOUSEX: MY = _MOUSEY: MB = _MOUSEBUTTON(1)
+        IF NOT DemoMode THEN 'FUNCTION Menu reads the mouse during the demo
+            WHILE _MOUSEINPUT: WEND
+            MX = _MOUSEX: MY = _MOUSEY: MB = _MOUSEBUTTON(1)
+        END IF
 
 
         IF MB THEN
@@ -1184,6 +1186,11 @@ FUNCTION Menu (CurrentChoice AS _BYTE, MaxChoice AS _BYTE, Choices() AS STRING, 
     DIM ItemShade AS LONG
     DIM ThisItemY AS LONG
     DIM ThisTime AS DOUBLE, StartTime AS DOUBLE, TipShown AS _BIT
+    DIM MouseItem AS LONG, MouseWasDown AS _BYTE, MouseX AS LONG, MouseY AS LONG
+
+    WHILE _MOUSEINPUT: WEND
+    MouseWasDown = _MOUSEBUTTON(1)
+    MouseX = _MOUSEX: MouseY = _MOUSEY
 
     DemoMode = True
     InMenu = True
@@ -1222,6 +1229,21 @@ FUNCTION Menu (CurrentChoice AS _BYTE, MaxChoice AS _BYTE, Choices() AS STRING, 
         END IF
 
         k$ = INKEY$
+
+        'Pointing at an item selects it, clicking confirms it
+        WHILE _MOUSEINPUT
+            MouseItem = MenuItemAt(_MOUSEY, MaxChoice, Choices())
+            IF MouseItem > 0 AND MouseItem <> Choice AND (_MOUSEX <> MouseX OR _MOUSEY <> MouseY OR _MOUSEBUTTON(1)) THEN
+                Choice = MouseItem
+                StartTime = TIMER
+                TipShown = False
+                MenuTip = False
+            END IF
+            MouseX = _MOUSEX: MouseY = _MOUSEY
+            IF _MOUSEBUTTON(1) AND NOT MouseWasDown AND MouseItem > 0 THEN k$ = CHR$(13)
+            MouseWasDown = _MOUSEBUTTON(1)
+        WEND
+
         SELECT CASE k$
             CASE CHR$(0) + CHR$(80) 'Down arrow
                 DO
@@ -1298,7 +1320,7 @@ END FUNCTION
 
 SUB ShowEndScreen
     DIM Message$(1 TO 10), k$, i AS LONG
-    DIM MessageColor AS LONG
+    DIM MessageColor AS LONG, MouseWasDown AS _BYTE
 
     _DEST OverlayGraphics
     CLS , _RGBA32(255, 255, 255, 150)
@@ -1310,7 +1332,7 @@ SUB ShowEndScreen
     Message$(6) = TRIM$(TotalMerges)
     Message$(7) = "Lines destroyed:"
     Message$(8) = TRIM$(TotalLines)
-    Message$(10) = "Press ENTER..."
+    Message$(10) = "ENTER or click..."
 
     MessageColor = Shade&(5)
     FOR i = 1 TO UBOUND(message$)
@@ -1334,7 +1356,16 @@ SUB ShowEndScreen
     _DEST GameScreen
 
     _KEYCLEAR
-    k$ = "": WHILE k$ <> CHR$(13): _LIMIT 30: k$ = INKEY$: WEND
+    WHILE _MOUSEINPUT: WEND
+    MouseWasDown = _MOUSEBUTTON(1)
+    DO
+        _LIMIT 30
+        k$ = INKEY$
+        WHILE _MOUSEINPUT
+            IF _MOUSEBUTTON(1) AND NOT MouseWasDown THEN k$ = CHR$(13)
+            MouseWasDown = _MOUSEBUTTON(1)
+        WEND
+    LOOP UNTIL k$ = CHR$(13)
 
 END SUB
 
@@ -1384,3 +1415,15 @@ SUB SaveSettings
     CLOSE #FileNum
     ON ERROR GOTO 0
 END SUB
+
+FUNCTION MenuItemAt (WindowY AS LONG, MaxChoice AS _BYTE, Choices() AS STRING)
+    'Returns the available menu item at this height in the window, or 0.
+    'Uses the same positions as ShowCurrentChoice in FUNCTION Menu.
+    CONST ItemHeight = 16
+    DIM FirstY AS LONG, Item AS LONG
+
+    FirstY = _HEIGHT(OverlayGraphics) / 2 - (ItemHeight * MaxChoice + ItemHeight) / 2 + ItemHeight
+    Item = INT((WindowY * _HEIGHT(OverlayGraphics) / _HEIGHT(MainScreen) - FirstY) / ItemHeight) + 1
+    IF Item < 1 OR Item > MaxChoice THEN EXIT FUNCTION
+    IF RIGHT$(Choices(Item), 1) <> CHR$(0) THEN MenuItemAt = Item
+END FUNCTION
