@@ -1,5 +1,5 @@
-'Everything that draws. Four layers make up the window, bottom to top: GameScreen,
-'OverlayGraphics, MenuTip and InfoScreen. UpdateScreen puts them together.
+'Everything that draws. UpdateScreen draws a whole frame from the state of the game, in
+'layers: GameScreen, then OverlayGraphics and a tip, or InfoScreen.
 
 SUB SetupScreen
     'The window is 600x800. If the desktop is shorter than 900 pixels, it gets smaller,
@@ -30,18 +30,30 @@ SUB SetupScreen
 END SUB
 
 SUB UpdateScreen
-    IF DemoMode = False THEN DrawScore
-    IF InDanger THEN DrawAlert
-    DrawGame
+    DIM Middle AS LONG, Opening AS LONG
 
+    DrawGame
     _PUTIMAGE , GameScreen, MainScreen
-    IF InMenu OR InDanger OR InWatchOut THEN
-        _PUTIMAGE , OverlayGraphics, MainScreen
-        IF MenuTip THEN
-            _PUTIMAGE (_WIDTH(MainScreen) \ 2 - _WIDTH(MenuTip) \ 2, _HEIGHT(MainScreen) \ 2 - _HEIGHT(MenuTip) \ 2), MenuTip, MainScreen
+
+    IF State = ENDSCREEN THEN
+        'The message opens up from the middle of the window
+        DrawEndScreen
+        Middle = _HEIGHT(MainScreen) / 2
+        Opening = 1 + (StateTicks - 1) * BlockHeight / 2
+        IF StateTicks <= EndScreenSteps THEN
+            _PUTIMAGE (0, Middle - Opening)-(_WIDTH(MainScreen) - 1, Middle + Opening), OverlayGraphics, MainScreen
+        ELSE
+            _PUTIMAGE , OverlayGraphics, MainScreen
+        END IF
+    ELSE
+        IF DrawOverlay& THEN _PUTIMAGE , OverlayGraphics, MainScreen
+        IF State = INMENU THEN
+            DrawTip
+        ELSEIF State <> COUNTDOWN THEN
+            DrawInfo
+            _PUTIMAGE , InfoScreen, MainScreen
         END IF
     END IF
-    IF InMenu = False THEN _PUTIMAGE , InfoScreen, MainScreen
     _DISPLAY
 END SUB
 
@@ -95,21 +107,24 @@ SUB DrawGame
         NEXT Column
     NEXT Row
 
-    IF Animation = SPAWNING THEN
+    IF State = SPAWNING THEN
         DrawNewBlockBar
     ELSE
         IF BarFrames > 0 THEN DrawNextShade
         IF BlockPut = 0 THEN DrawBlock CurrentColumn, Y, CurrentShade
     END IF
-    IF Animation = MERGING THEN DrawMerge
-    IF Animation = CLEARING THEN DrawBackground 0, RowY&(AnimationRow) + BlockHeight \ 2 - AnimationStep, 599, RowY&(AnimationRow) + BlockHeight \ 2 + AnimationStep
+    IF State = MERGING THEN DrawMerge
+    IF State = CLEARING THEN
+        'The background opens up from the middle of the line
+        DrawBackground 0, RowY&(ClearingRow) + BlockHeight \ 2 - StateTicks, 599, RowY&(ClearingRow) + BlockHeight \ 2 + StateTicks
+    END IF
     _DEST PreviousDest
 END SUB
 
 FUNCTION IsMerging& (Row AS LONG, Column AS LONG)
     'True for the two blocks that DrawMerge draws
     IsMerging& = False
-    IF Animation = MERGING AND Column = CurrentColumn AND (Row = CurrentRow OR Row = CurrentRow - 1) THEN IsMerging& = True
+    IF State = MERGING AND Column = CurrentColumn AND (Row = CurrentRow OR Row = CurrentRow - 1) THEN IsMerging& = True
 END FUNCTION
 
 SUB DrawNextShade
@@ -124,9 +139,9 @@ SUB DrawNewBlockBar
     'The bar at the top shrinks to where the new block will fall
     DIM LeftStep AS LONG, RightStep AS LONG
 
-    LeftStep = (CurrentColumn - 1) * BlockWidth / SpawnSteps
-    RightStep = (599 - CurrentColumn * BlockWidth) / SpawnSteps
-    LINE (LeftStep * (AnimationStep - 1), 0)-(599 - RightStep * (AnimationStep - 1), 15), Shade&(CurrentShade), BF
+    LeftStep = (CurrentColumn - 1) * BlockWidth / SpawnTicks
+    RightStep = (599 - CurrentColumn * BlockWidth) / SpawnTicks
+    LINE (LeftStep * (StateTicks - 1), 0)-(599 - RightStep * (StateTicks - 1), 15), Shade&(CurrentShade), BF
 END SUB
 
 SUB DrawMerge
@@ -134,57 +149,13 @@ SUB DrawMerge
     DIM Done AS SINGLE, Height AS LONG, Bottom AS LONG
     DIM R AS LONG, G AS LONG, B AS LONG
 
-    Done = (AnimationStep + 1) / MergeSteps
+    Done = StateTicks / MergeSteps
     R = INT(Shades(CurrentShade).R + (Shades(CurrentShade + 1).R - Shades(CurrentShade).R) * Done + .5)
     G = INT(Shades(CurrentShade).G + (Shades(CurrentShade + 1).G - Shades(CurrentShade).G) * Done + .5)
     B = INT(Shades(CurrentShade).B + (Shades(CurrentShade + 1).B - Shades(CurrentShade).B) * Done + .5)
-    Height = BlockHeight * 2 - (AnimationStep + 1) * (BlockHeight \ MergeSteps)
+    Height = BlockHeight * 2 - StateTicks * (BlockHeight \ MergeSteps)
     Bottom = RowY&(CurrentRow) + BlockHeight * 2 + 1
     LINE (ColumnX&(CurrentColumn), Bottom - Height - 2)-(ColumnX&(CurrentColumn) + BlockWidth, Bottom), _RGB32(R, G, B), BF
-END SUB
-
-'Animations -------------------------------------------------------------
-
-SUB AnimateNewBlock
-    'A key skips it
-    DIM k AS STRING
-
-    BarFrames = 0
-    Animation = SPAWNING
-    FOR AnimationStep = 1 TO SpawnSteps
-        _LIMIT 120
-        k = INKEY$
-        IF k <> "" THEN
-            PendingKey = k
-            EXIT FOR
-        END IF
-        UpdateScreen
-    NEXT AnimationStep
-    Animation = NOANIMATION
-END SUB
-
-SUB AnimateMerge
-    Animation = MERGING
-    FOR AnimationStep = 0 TO MergeSteps
-        _LIMIT Modes(GameMode).MergeRate
-        IF Modes(GameMode).AvoidMerges THEN DrawScolding "WATCH OUT!", AnimationStep
-        UpdateScreen
-    NEXT AnimationStep
-    Animation = NOANIMATION
-    InWatchOut = False
-END SUB
-
-SUB AnimateLine (Row AS LONG)
-    'The background opens up from the middle of the line
-    Animation = CLEARING
-    AnimationRow = Row
-    FOR AnimationStep = 1 TO LineSteps
-        _LIMIT 60
-        IF Modes(GameMode).AvoidMerges THEN DrawScolding "ARE YOU CRAZY?!", AnimationStep - 1
-        UpdateScreen
-    NEXT AnimationStep
-    Animation = NOANIMATION
-    InWatchOut = False
 END SUB
 
 'Text and overlays ------------------------------------------------------
@@ -200,37 +171,42 @@ SUB PrintCentered (y AS LONG, Text AS STRING, TextColor AS LONG)
     PrintShadow _WIDTH \ 2 - _PRINTWIDTH(Text) \ 2, y, Text, TextColor
 END SUB
 
-SUB FillOverlay (ThisColor AS _UNSIGNED LONG)
-    DIM PreviousDest AS LONG
-
-    PreviousDest = _DEST
-    _DEST OverlayGraphics
-    CLS , ThisColor
-    _DEST PreviousDest
-END SUB
+FUNCTION DrawOverlay&
+    'Draws what goes over the board. Returns False if there is nothing.
+    DrawOverlay& = True
+    IF State = INMENU THEN
+        DrawMenu
+    ELSEIF State = COUNTDOWN THEN
+        DrawCountdown
+    ELSEIF (State = MERGING OR State = CLEARING) AND Modes(GameMode).AvoidMerges <> 0 THEN
+        'Flashes when the player does what the mode is about avoiding
+        IF State = MERGING THEN DrawScolding "WATCH OUT!" ELSE DrawScolding "ARE YOU CRAZY?!"
+    ELSEIF InDanger THEN
+        DrawAlert
+    ELSE
+        DrawOverlay& = False
+    END IF
+END FUNCTION
 
 SUB DrawWarning (Message AS STRING, ThisColor AS _UNSIGNED LONG)
     'Covers the board with a color and a message in the middle
     DIM PreviousDest AS LONG
 
-    FillOverlay ThisColor
     PreviousDest = _DEST
     _DEST OverlayGraphics
+    CLS , ThisColor
     PrintCentered _HEIGHT \ 2 - _FONTHEIGHT \ 2, Message, _RGB32(255, 255, 255)
     _DEST PreviousDest
 END SUB
 
-SUB DrawScolding (Message AS STRING, Frame AS LONG)
-    'Flashes when the player does what the mode is about avoiding
-    InWatchOut = True
-    IF Frame MOD 2 THEN DrawWarning Message, _RGB32(255, 255, 0) ELSE DrawWarning Message, _RGBA32(0, 0, 0, 100)
+SUB DrawScolding (Message AS STRING)
+    IF StateTicks MOD 2 = 0 THEN DrawWarning Message, _RGB32(255, 255, 0) ELSE DrawWarning Message, _RGBA32(0, 0, 0, 100)
 END SUB
 
 SUB DrawAlert
     'While a pile is about to reach the top, the board fades to a color, twice a second
     DIM FadeLevel AS LONG
 
-    IF InMenu OR InWatchOut THEN EXIT SUB
     FadeLevel = INT(Elapsed#(DangerStart) * 200) MOD 101 + 1
     IF Modes(GameMode).AvoidMerges THEN
         DrawWarning "BE EXTRA CAREFUL!", _RGBA32(0, 255, 0, FadeLevel)
@@ -239,10 +215,53 @@ SUB DrawAlert
     END IF
 END SUB
 
-SUB DrawScore
-    DIM Best AS LONG
+SUB DrawCountdown
+    DIM Number AS LONG, Text AS STRING, PreviousDest AS LONG
 
-    IF Score = PreviousScore THEN EXIT SUB
+    Number = 3 - (StateTicks - 1) \ CountdownTicks
+    IF Number = 1 THEN Text = "GO!" ELSE Text = TRIM$(Number)
+    PreviousDest = _DEST
+    _DEST OverlayGraphics
+    CLS , _RGBA32(255, 255, 255, 200)
+    PrintCentered _HEIGHT \ 2 - _FONTHEIGHT \ 2, "GET READY", _RGB32(0, 0, 0)
+    PrintCentered _HEIGHT \ 2 - _FONTHEIGHT \ 2 + _FONTHEIGHT, Text, Shade&(5)
+    _DEST PreviousDest
+END SUB
+
+SUB DrawEndScreen
+    DIM PreviousDest AS LONG
+
+    PreviousDest = _DEST
+    _DEST OverlayGraphics
+    CLS , _RGBA32(255, 255, 255, 150)
+    IF Modes(GameMode).AvoidMerges <> 0 AND Score > 0 THEN PrintCentered 16, "YOU WIN!", Shade&(5) ELSE PrintCentered 16, "GAME OVER", Shade&(5)
+    _FONT 8
+    PrintCentered 48, "Your score:", _RGB32(0, 0, 0)
+    PrintCentered 64, TRIM$(Score), _RGB32(0, 0, 0)
+    PrintCentered 80, "Merged blocks:", _RGB32(0, 0, 0)
+    PrintCentered 96, TRIM$(TotalMerges), _RGB32(0, 0, 0)
+    PrintCentered 112, "Lines destroyed:", _RGB32(0, 0, 0)
+    PrintCentered 128, TRIM$(TotalLines), _RGB32(0, 0, 0)
+    _FONT 16
+    PrintCentered 160, "ENTER or click...", Shade&(5)
+    _DEST PreviousDest
+END SUB
+
+SUB DrawInfo
+    'The score, or what is shown while the sounds load
+    DIM Best AS LONG, PreviousDest AS LONG
+
+    PreviousDest = _DEST
+    IF State = LOADING THEN
+        _DEST InfoScreen
+        PrintCentered _HEIGHT \ 2 - _FONTHEIGHT, "Cloned Shades", _RGB32(255, 255, 255)
+        _FONT 8
+        PrintCentered _HEIGHT \ 2, "loading...", _RGB32(255, 255, 255)
+        _FONT 16
+        _DEST PreviousDest
+    END IF
+
+    IF InGame = False OR Score = PreviousScore THEN EXIT SUB
     PreviousScore = Score
     Best = Highscore&(GameMode)
 
@@ -256,38 +275,73 @@ SUB DrawScore
         PrintShadow 15, 32, "You beat the highscore!", _RGB32(255, 255, 255)
     END IF
     _FONT 16
-    _DEST GameScreen
+    _DEST PreviousDest
 END SUB
 
-SUB DrawMenu (Choice AS LONG, MaxChoice AS LONG, Choices() AS STRING, Info() AS STRING)
-    'Choices ending with CHR$(0) can't be chosen: titles, spaces and unavailable items
-    DIM i AS LONG, ItemY AS LONG, Text AS STRING
+FUNCTION MenuItemY& (Item AS LONG)
+    'Where an item is in OverlayGraphics
+    MenuItemY& = _HEIGHT(OverlayGraphics) \ 2 - MenuItemHeight * (MenuSize + 1) \ 2 + MenuItemHeight * Item
+END FUNCTION
 
+SUB DrawMenu
+    DIM i AS LONG, PreviousDest AS LONG
+
+    PreviousDest = _DEST
     _DEST OverlayGraphics
     CLS , _RGBA32(255, 255, 255, 100)
-    ItemY = _HEIGHT / 2 - (_FONTHEIGHT * MaxChoice + _FONTHEIGHT) / 2
-    FOR i = 1 TO MaxChoice
-        ItemY = ItemY + _FONTHEIGHT
-        Text = Choices(i)
-        IF i = Choice THEN
-            PrintShadow _WIDTH \ 2 - _PRINTWIDTH("> " + Text) \ 2, ItemY, CHR$(16) + Text, Shade&(5)
-            IF LEN(Info(i)) THEN
+    FOR i = 1 TO MenuSize
+        IF i = MenuChoice THEN
+            PrintShadow _WIDTH \ 2 - _PRINTWIDTH("> " + MenuText(i)) \ 2, MenuItemY&(i), CHR$(16) + MenuText(i), Shade&(5)
+            IF LEN(MenuInfo(i)) > 0 THEN
                 _FONT 8
-                COLOR Shade&(5)
-                _PRINTSTRING (_WIDTH \ 2 - _PRINTWIDTH(Info(i)) \ 2, _HEIGHT - 8), Info(i)
+                COLOR Shade&(5), _RGBA32(0, 0, 0, 0)
+                _PRINTSTRING (_WIDTH \ 2 - _PRINTWIDTH(MenuInfo(i)) \ 2, _HEIGHT - 8), MenuInfo(i)
                 _FONT 16
             END IF
-        ELSEIF RIGHT$(Text, 1) = CHR$(0) THEN
-            PrintCentered ItemY, LEFT$(Text, LEN(Text) - 1), _RGB32(255, 255, 255)
+        ELSEIF MenuAvailable(i) THEN
+            PrintCentered MenuItemY&(i), MenuText(i), Shade&(4)
         ELSE
-            PrintCentered ItemY, Text, Shade&(4)
+            PrintCentered MenuItemY&(i), MenuText(i), _RGB32(255, 255, 255)
         END IF
     NEXT i
-    _DEST GameScreen
+    _DEST PreviousDest
+END SUB
+
+SUB DrawTip
+    'Shows up when a mode has been selected for a while
+    DIM Tip AS LONG
+
+    IF CurrentMenu <> MAINMENU OR Elapsed#(ChoiceStart) < TipTime THEN EXIT SUB
+    IF MenuChoice = 3 THEN Tip = ClassicTip
+    IF MenuChoice = 4 THEN Tip = FillTip
+    IF Tip = 0 THEN EXIT SUB
+    _PUTIMAGE (_WIDTH(MainScreen) \ 2 - _WIDTH(Tip) \ 2, _HEIGHT(MainScreen) \ 2 - _HEIGHT(Tip) \ 2), Tip, MainScreen
+END SUB
+
+SUB MakeTips
+    DIM Tip(1 TO 8) AS STRING
+
+    Tip(1) = "Your goal in Classic Mode is to make"
+    Tip(2) = "as many points as you can by merging"
+    Tip(3) = "same color blocks and by creating"
+    Tip(4) = "lines of four blocks of the same shade."
+    Tip(5) = "There are three different skills to"
+    Tip(6) = "choose from: ZEN, NORMAL and FLASH."
+    Tip(8) = "Can you believe your eyes?"
+    ClassicTip = TipImage&(320, Tip())
+
+    Tip(1) = "In Fill Mode you have to tweak your brain"
+    Tip(2) = "to do the opposite of what you did in Classic:"
+    Tip(3) = "now it's time to pile blocks up and avoid"
+    Tip(4) = "merging them at all costs. If you happen"
+    Tip(5) = "to forget your goal and end up connecting"
+    Tip(6) = "them, an electric response is triggered."
+    Tip(8) = "Do you have what it takes?"
+    FillTip = TipImage&(400, Tip())
 END SUB
 
 FUNCTION TipImage& (TipWidth AS LONG, Lines() AS STRING)
-    'A box with an explanation, for a menu to show after a while
+    'A box with an explanation, for DrawTip
     DIM Tip AS LONG, i AS LONG, PreviousDest AS LONG
 
     PreviousDest = _DEST

@@ -20,7 +20,7 @@ OPTION _EXPLICIT
 $EXEICON:'./assets/shades.ico'
 
 'Source layout:
-'  shades.bas        this file: startup and main menu loop
+'  shades.bas        this file: startup and main loop
 '  src/types.bi      constants, types and shared variables
 '  src/board.bm      the rules of the game, and nothing else
 '  src/modes.bm      what makes each game mode different
@@ -32,8 +32,7 @@ $EXEICON:'./assets/shades.ico'
 
 '$INCLUDE:'src/types.bi'
 
-DIM Mode AS LONG
-
+RANDOMIZE TIMER
 SetupScreen
 SetupModes
 LoadSettings
@@ -41,28 +40,17 @@ NextPalette
 IF INSTR(_OS$, "WIN") THEN MakeIcon
 
 PrepareIntro
+UpdateScreen
+IF INSTR(_OS$, "WIN") THEN _SCREENMOVE _MIDDLE
 LoadSounds
-PlayIntro
-
+MakeTips
 NextShade = RandomInt&(3)
 
-_DEST GameScreen
-UpdateScreen
-
-RANDOMIZE TIMER
-
 DO
-    _KEYCLEAR 'Clears keyboard buffer to avoid unwanted ESCs - Thanks, Steve.
-    NextPalette
-    PlaySong ZENSONG, MENUVOLUME
-    SELECT CASE MainMenu&
-        CASE 3
-            Mode = SkillMenu&
-            IF Mode > 0 THEN PlayGame Mode
-        CASE 4: PlayGame FILLMODE
-        CASE 5: SettingsMenu
-        CASE 7: EXIT DO
-    END SELECT
+    _LIMIT 60
+    Advance
+    IF State = QUITTING THEN EXIT DO
+    UpdateScreen
 LOOP
 
 SaveSettings

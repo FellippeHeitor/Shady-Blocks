@@ -11,7 +11,6 @@ SUB ResetGame
     TotalMerges = 0
     TotalLines = 0
     GameOver = False
-    GameEnded = False
     BlockPut = True 'no falling block yet
     NextShade = RandomInt(3)
 END SUB

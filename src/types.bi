@@ -14,9 +14,17 @@ CONST INTROMODE = 0, ZENMODE = 1, NORMALMODE = 2, FLASHMODE = 3, FILLMODE = 4
 'What StepBlock tells about the falling block
 CONST BLOCKFALLING = 0, BLOCKLANDED = 1, BLOCKTOPPEDOUT = 2
 
-'What is moving besides the falling block
-CONST NOANIMATION = 0, SPAWNING = 1, MERGING = 2, CLEARING = 3
-CONST SpawnSteps = 15, MergeSteps = 32, LineSteps = 32
+'What is going on: values of State (see states.bm)
+CONST LOADING = 0, INMENU = 1, COUNTDOWN = 2, SPAWNING = 3, FALLING = 4, MERGING = 5
+CONST CLEARING = 6, ENDSCREEN = 7, QUITTING = 8
+
+'How long things take, in ticks (see TicksPerSecond&) or seconds
+CONST CountdownTicks = 15 'for each number
+CONST SpawnTicks = 15, MergeSteps = 32, LineSteps = 32, EndScreenSteps = 13
+CONST TipTime = 3, PaletteTime = 3.5
+
+CONST MAINMENU = 1, SKILLMENU = 2, SETTINGSMENU = 3, RESETMENU = 4, PAUSEMENU = 5
+CONST MaxMenuItems = 7, MenuItemHeight = 16
 
 'Songs: elements of Songs()
 CONST ZENSONG = 1, NORMALSONG = 2, FLASHSONG = 3, DANGERSONG = 4
@@ -69,9 +77,14 @@ DIM SHARED Score AS LONG, TotalMerges AS LONG, TotalLines AS LONG
 
 'What is going on -------------------------------------------------------
 DIM SHARED Modes(0 TO 4) AS ModeType, GameMode AS LONG
-DIM SHARED InGame AS LONG, GameOver AS LONG, GameEnded AS LONG 'GameEnded: the player quit
-DIM SHARED InMenu AS LONG, InDanger AS LONG, InWatchOut AS LONG
-DIM SHARED DemoMode AS LONG 'the intro and the menus, which use the game engine silently
+DIM SHARED State AS LONG, StateTicks AS LONG 'ticks since State changed
+DIM SHARED InGame AS LONG 'False in the intro and the menus, which use the game engine silently
+DIM SHARED GameOver AS LONG, InDanger AS LONG
+DIM SHARED DangerStart AS DOUBLE, PaletteStart AS DOUBLE, ChoiceStart AS DOUBLE 'from Seconds#
+DIM SHARED FallSpeed AS LONG, ClearingRow AS LONG
+DIM SHARED CurrentMenu AS LONG, MenuChoice AS LONG, MenuSize AS LONG
+DIM SHARED MenuText(1 TO 7) AS STRING, MenuInfo(1 TO 7) AS STRING, MenuAvailable(1 TO 7) AS LONG
+DIM SHARED MouseX AS LONG, MouseY AS LONG, MouseWasDown AS LONG 'when last read by a menu
 DIM SHARED PendingKey AS STRING 'pressed during an animation, for the next block
 DIM SHARED Settings AS SettingsFile, SaveFile AS STRING
 
@@ -82,11 +95,9 @@ DIM SHARED MainScreen AS LONG 'the window
 DIM SHARED GameScreen AS LONG 'board and blocks
 DIM SHARED OverlayGraphics AS LONG 'menus and warnings, drawn over the board
 DIM SHARED InfoScreen AS LONG 'score
-DIM SHARED MenuTip AS LONG
-DIM SHARED Animation AS LONG, AnimationStep AS LONG, AnimationRow AS LONG 'the row is for CLEARING
+DIM SHARED ClassicTip AS LONG, FillTip AS LONG 'explanations shown over the main menu
 DIM SHARED BarFrames AS LONG 'frames since the bar at the top started showing the next shade
 DIM SHARED PreviousScore AS LONG 'the score last drawn
-DIM SHARED DangerStart AS DOUBLE 'when the warning started, from Seconds#
 
 'Sounds -----------------------------------------------------------------
 DIM SHARED DropSound(1 TO 3) AS LONG, SplashSound(1 TO 4) AS LONG

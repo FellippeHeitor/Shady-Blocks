@@ -1,20 +1,68 @@
 'What the player goes through: intro, menus, countdown, game and end screen.
+'
+'State tells what is going on. The main loop calls Advance, which runs one Tick for
+'every 1/TicksPerSecond& of a second that has passed, and then draws a frame, so the game
+'goes at the same speed however often the screen is drawn. Nothing here waits.
+'
+'A turn goes through SPAWNING (the bar at the top shrinks into the new block), FALLING,
+'then MERGING and CLEARING as many times as needed.
+
+SUB Advance
+    DIM Now AS DOUBLE
+    STATIC Before AS DOUBLE, Late AS DOUBLE, Started AS LONG
+
+    Now = Seconds#
+    IF Started = False THEN
+        Started = True
+        Before = Now
+        Late = TickTime#
+    END IF
+    Late = Late + Elapsed#(Before)
+    IF Late > .1 THEN Late = .1 'the window was in the background, or the computer busy
+    Before = Now
+    'The margin is for rounding: a tick shouldn't wait for the next frame because of it
+    DO WHILE Late + .00001 >= TickTime# AND State <> QUITTING
+        Late = Late - TickTime#
+        Tick
+    LOOP
+END SUB
+
+FUNCTION TickTime#
+    TickTime# = 1 / TicksPerSecond&
+END FUNCTION
+
+FUNCTION TicksPerSecond&
+    SELECT CASE State
+        CASE INMENU, COUNTDOWN: TicksPerSecond& = 30
+        CASE SPAWNING: TicksPerSecond& = 120
+        CASE MERGING: TicksPerSecond& = Modes(GameMode).MergeRate
+        CASE ELSE: TicksPerSecond& = 60
+    END SELECT
+END FUNCTION
+
+SUB Tick
+    SELECT CASE State
+        CASE LOADING: StartMerge 'the intro
+        CASE INMENU: TickMenu
+        CASE COUNTDOWN: TickCountdown
+        CASE SPAWNING: TickSpawn
+        CASE FALLING: TickFall
+        CASE MERGING: TickMerge
+        CASE CLEARING: TickLine
+        CASE ENDSCREEN: TickEndScreen
+    END SELECT
+END SUB
+
+SUB SetState (NewState AS LONG)
+    State = NewState
+    StateTicks = 0
+END SUB
 
 'Intro ------------------------------------------------------------------
 
 SUB PrepareIntro
     'The intro is the game engine clearing a board that is about to merge into a dark
-    'line. It is shown still while the sounds are loaded, and played by PlayIntro.
-    DemoMode = True
-
-    _DEST InfoScreen
-    _FONT 16
-    PrintCentered _HEIGHT \ 2 - _FONTHEIGHT, "Cloned Shades", _RGB32(255, 255, 255)
-    _FONT 8
-    PrintCentered _HEIGHT \ 2, "loading...", _RGB32(255, 255, 255)
-    _FONT 16
-    _DEST GameScreen
-
+    'line. It is shown still while the sounds are loaded.
     PlaceBlock 1, 1, 5
     PlaceBlock 1, 2, 5
     PlaceBlock 1, 3, 4
@@ -27,9 +75,7 @@ SUB PrepareIntro
     CurrentRow = 4
     CurrentShade = 2
     BlockPut = True
-
-    UpdateScreen
-    IF INSTR(_OS$, "WIN") THEN _SCREENMOVE _MIDDLE
+    SetState LOADING
 END SUB
 
 SUB PlaceBlock (Row AS LONG, Column AS LONG, ThisShade AS LONG)
@@ -37,153 +83,150 @@ SUB PlaceBlock (Row AS LONG, Column AS LONG, ThisShade AS LONG)
     Board(Row, Column).Shade = ThisShade
 END SUB
 
-SUB PlayIntro
-    MergeBlocks
-    ClearLines
-    DemoMode = False
-
-    'Clear the "loading..." text
-    _DEST InfoScreen
-    CLS , _RGBA32(0, 0, 0, 0)
-    _DEST GameScreen
-END SUB
-
 'Game -------------------------------------------------------------------
 
-SUB PlayGame (Mode AS LONG)
+SUB StartGame (Mode AS LONG)
     GameMode = Mode
     ResetGame
     PreviousScore = -1
-
     StopSong ZENSONG 'the menu's
-    ShowGetReady 3
-    PlayGameSong
-    StopDanger
-    ForgetKeys
+    SetState COUNTDOWN
+    TickCountdown
+END SUB
 
-    InGame = True
-    DO WHILE GameOver = False AND GameEnded = False
-        NewBlock
-        DropBlock
-        CheckDanger
-        MergeBlocks
-        ClearLines
-    LOOP
-    InGame = False
-
-    StopDanger
-    StopGameSongs
-    IF GameOver THEN
-        IF Modes(GameMode).AvoidMerges THEN PlaySound LineSound ELSE PlaySound GameOverSound
-        KeepHighscore GameMode, Score
-        SaveSettings
-        ShowEndScreen
+SUB TickCountdown
+    '3, 2, GO!
+    IF StateTicks = 3 * CountdownTicks THEN
+        InDanger = False
+        PlayGameSong
+        ForgetKeys
+        InGame = True
+        SpawnBlock
+        EXIT SUB
     END IF
-    GameOver = False
-    GameEnded = False
-    BarFrames = 0
+    IF StateTicks MOD CountdownTicks = 0 THEN PlaySound DropSound(RandomInt&(3))
+    StateTicks = StateTicks + 1
 END SUB
 
-SUB ShowGetReady (CountDown AS LONG)
-    DIM i AS LONG, Text AS STRING, PreviousDest AS LONG
-
-    DemoMode = True 'no score yet
-    InMenu = True
-    PreviousDest = _DEST
-    _DEST OverlayGraphics
-    FOR i = CountDown TO 1 STEP -1
-        IF i = 1 THEN Text = "GO!" ELSE Text = TRIM$(i)
-        CLS , _RGBA32(255, 255, 255, 200)
-        PrintCentered _HEIGHT \ 2 - _FONTHEIGHT \ 2, "GET READY", _RGB32(0, 0, 0)
-        PrintCentered _HEIGHT \ 2 - _FONTHEIGHT \ 2 + _FONTHEIGHT, Text, Shade&(5)
-        UpdateScreen
-        PlaySound DropSound(RandomInt&(3))
-        _DELAY .5
-    NEXT i
-    _DEST PreviousDest
-    DemoMode = False
-    InMenu = False
-END SUB
-
-SUB NewBlock
+SUB SpawnBlock
     StartBlock
-    IF DemoMode THEN EXIT SUB
     PlaySound Whistle
-    AnimateNewBlock
+    BarFrames = 0
+    SetState SPAWNING
+    TickSpawn
 END SUB
 
-SUB DropBlock
+SUB TickSpawn
+    'A key skips the animation
+    DIM k AS STRING
+
+    IF StateTicks < SpawnTicks THEN
+        StateTicks = StateTicks + 1
+        k = INKEY$
+        IF k = "" THEN EXIT SUB
+        PendingKey = k
+    END IF
+    FallSpeed = Modes(GameMode).Speed
+    SetState FALLING
+    MoveBlock
+END SUB
+
+SUB TickFall
     'The player moves the block until it lands
-    DIM Speed AS LONG, Result AS LONG, Moved AS LONG, k AS STRING
+    DIM Moved AS LONG
 
-    Speed = Modes(GameMode).Speed
-    DO
-        _LIMIT 60
-        Result = StepBlock&(Speed)
-        IF Result <> BLOCKFALLING THEN PlayDrop
-        IF Result = BLOCKTOPPEDOUT THEN
-            GameOver = True
+    IF BlockPut THEN 'keys are for the next block now
+        AfterLanding
+        EXIT SUB
+    END IF
+    SELECT CASE GameKey$(FallSpeed = BlockHeight)
+        CASE ArrowKey$("P"): FallSpeed = BlockHeight
+        CASE ArrowKey$("K"): Moved = MoveSideways&(-1)
+        CASE ArrowKey$("M"): Moved = MoveSideways&(1)
+        CASE CHR$(27)
+            StopGameSongs
+            OpenMenu PAUSEMENU, 1
             EXIT SUB
-        END IF
+    END SELECT
+    MoveBlock
+END SUB
 
+SUB MoveBlock
+    DIM Result AS LONG
+
+    Result = StepBlock&(FallSpeed)
+    IF Result <> BLOCKFALLING THEN PlayDrop
+    IF Result = BLOCKTOPPEDOUT THEN
+        GameOver = True
+        AfterLanding
+    ELSE
         BarFrames = BarFrames + 1
-        UpdateScreen
-        IF Result = BLOCKLANDED THEN EXIT SUB 'keys are for the next block now
-
-        k = GameKey$(Speed = BlockHeight)
-        SELECT CASE k
-            CASE ArrowKey$("P")
-                Speed = BlockHeight
-            CASE ArrowKey$("K")
-                Moved = MoveSideways&(-1)
-            CASE ArrowKey$("M")
-                Moved = MoveSideways&(1)
-            CASE CHR$(27)
-                PauseGame
-        END SELECT
-    LOOP UNTIL GameEnded
+    END IF
 END SUB
 
-SUB PauseGame
-    REDIM Choices(1 TO 2) AS STRING, Info(1 TO 2) AS STRING, Tips(1 TO 2) AS LONG
-
-    StopGameSongs
-    Choices(1) = "Quit"
-    Choices(2) = "Resume"
-    IF Menu&(1, 2, Choices(), Info(), Tips()) = 1 THEN GameEnded = True ELSE PlayGameSong
+SUB AfterLanding
+    CheckDanger
+    StartMerge
 END SUB
 
-SUB MergeBlocks
-    DO WHILE CanMerge&
-        ScoreMerge
-        IF Modes(GameMode).AvoidMerges THEN
-            PlaySound ShockSound
-        ELSEIF DemoMode = False THEN
-            PlaySound SplashSound(CurrentShade)
+SUB StartMerge
+    'Merges the block that landed with the one below, or goes on to the lines
+    IF CanMerge& = False THEN
+        IF InGame THEN KeepLastKey ELSE ForgetKeys
+        ClearNextLine
+        EXIT SUB
+    END IF
+    ScoreMerge
+    IF Modes(GameMode).AvoidMerges THEN
+        PlaySound ShockSound
+    ELSEIF InGame THEN
+        PlaySound SplashSound(CurrentShade)
+    END IF
+    SetState MERGING
+    TickMerge
+END SUB
+
+SUB TickMerge
+    IF StateTicks <= MergeSteps THEN
+        StateTicks = StateTicks + 1
+        EXIT SUB
+    END IF
+    MergeDown
+    CheckDanger
+    StartMerge
+END SUB
+
+SUB ClearNextLine
+    'Clears a full line, or ends the turn
+    ClearingRow = FullLine&
+    IF ClearingRow = 0 THEN
+        IF InGame = False THEN
+            GoToMainMenu
+        ELSEIF GameOver THEN
+            EndGame
+        ELSE
+            SpawnBlock
         END IF
-        AnimateMerge
-        MergeDown
-        CheckDanger
-    LOOP
-    IF DemoMode THEN ForgetKeys ELSE KeepLastKey
+        EXIT SUB
+    END IF
+    ScoreLine
+    IF Modes(GameMode).AvoidMerges THEN
+        PlaySound ShockSound
+    ELSEIF InGame THEN
+        PlaySound LineSound
+    END IF
+    SetState CLEARING
+    TickLine
 END SUB
 
-SUB ClearLines
-    DIM Row AS LONG
-
-    DO
-        Row = FullLine&
-        IF Row = 0 THEN EXIT DO
-        ScoreLine
-        IF Modes(GameMode).AvoidMerges THEN
-            PlaySound ShockSound
-        ELSEIF DemoMode = False THEN
-            PlaySound LineSound
-        END IF
-        AnimateLine Row
-        RemoveLine Row
-        PlayDrop
-    LOOP
+SUB TickLine
+    IF StateTicks < LineSteps THEN
+        StateTicks = StateTicks + 1
+        EXIT SUB
+    END IF
+    RemoveLine ClearingRow
+    PlayDrop
+    ClearNextLine
 END SUB
 
 SUB CheckDanger
@@ -191,7 +234,7 @@ SUB CheckDanger
     'soothing song is replaced by a fast paced circus-like melody.
     'The alarm follows the Sound setting and the song follows the Music setting. The
     'visual warning is always shown.
-    IF DemoMode THEN EXIT SUB
+    IF InGame = False THEN EXIT SUB
 
     IF BoardInDanger& THEN
         IF InDanger = False THEN
@@ -203,286 +246,234 @@ SUB CheckDanger
         END IF
     ELSEIF InDanger THEN
         StopGameSongs
-        StopDanger
+        InDanger = False
         PlayGameSong
     END IF
 END SUB
 
-SUB StopDanger
-    'Turns off the visual warning
+SUB EndGame
+    'The player lost, or quit
+    InGame = False
     InDanger = False
-    FillOverlay _RGBA32(0, 0, 0, 0)
+    StopGameSongs
+    IF GameOver = False THEN
+        GoToMainMenu
+        EXIT SUB
+    END IF
+    GameOver = False
+    IF Modes(GameMode).AvoidMerges THEN PlaySound LineSound ELSE PlaySound GameOverSound
+    KeepHighscore GameMode, Score
+    SaveSettings
+    SetState ENDSCREEN
+    TickEndScreen
 END SUB
 
-SUB ShowEndScreen
-    CONST Items = 10
-    DIM Text(1 TO Items) AS STRING, i AS LONG, k AS STRING
-    DIM MouseWasDown AS LONG, Middle AS LONG
+SUB TickEndScreen
+    'The message opens up, and then waits for ENTER or a click
+    DIM k AS STRING
 
-    IF Modes(GameMode).AvoidMerges <> 0 AND Score > 0 THEN Text(1) = "YOU WIN!" ELSE Text(1) = "GAME OVER"
-    Text(3) = "Your score:"
-    Text(4) = TRIM$(Score)
-    Text(5) = "Merged blocks:"
-    Text(6) = TRIM$(TotalMerges)
-    Text(7) = "Lines destroyed:"
-    Text(8) = TRIM$(TotalLines)
-    Text(10) = "ENTER or click..."
-
-    _DEST OverlayGraphics
-    CLS , _RGBA32(255, 255, 255, 150)
-    FOR i = 1 TO Items
-        IF i = 1 OR i = Items THEN
-            _FONT 16
-            PrintCentered i * 16, Text(i), Shade&(5)
-        ELSE
-            _FONT 8
-            PrintCentered i * 16, Text(i), _RGB32(0, 0, 0)
+    IF StateTicks <= EndScreenSteps THEN
+        StateTicks = StateTicks + 1
+        IF StateTicks > EndScreenSteps THEN
+            _KEYCLEAR
+            ForgetMouse
         END IF
-    NEXT i
-
-    'The message opens up from the middle of the window
-    DrawGame
-    _DEST MainScreen
-    Middle = _HEIGHT(MainScreen) / 2
-    FOR i = 1 TO Middle STEP BlockHeight / 2
-        _LIMIT 60
-        _PUTIMAGE , GameScreen
-        _PUTIMAGE (0, Middle - i)-(_WIDTH(MainScreen) - 1, Middle + i), OverlayGraphics
-        _DISPLAY
-    NEXT i
-    _PUTIMAGE , GameScreen
-    _PUTIMAGE , OverlayGraphics
-    _DISPLAY
-    _DEST GameScreen
-
-    _KEYCLEAR
-    DO WHILE _MOUSEINPUT: LOOP
-    MouseWasDown = _MOUSEBUTTON(1)
-    DO
-        _LIMIT 30
-        k = INKEY$
-        DO WHILE _MOUSEINPUT
-            IF _MOUSEBUTTON(1) <> 0 AND MouseWasDown = 0 THEN k = CHR$(13)
-            MouseWasDown = _MOUSEBUTTON(1)
-        LOOP
-    LOOP UNTIL k = CHR$(13)
+        EXIT SUB
+    END IF
+    k = INKEY$
+    IF MouseClicked& THEN k = CHR$(13)
+    IF k = CHR$(13) THEN GoToMainMenu
 END SUB
 
 'Menus ------------------------------------------------------------------
 
-FUNCTION MainMenu&
-    'Returns the chosen item: 3 = classic, 4 = fill, 5 = settings, 7 = quit
-    REDIM Choices(1 TO 7) AS STRING, Info(1 TO 7) AS STRING, Tips(1 TO 7) AS LONG
-    REDIM Tip(1 TO 8) AS STRING
-
-    Choices(1) = "Cloned Shades" + CHR$(0)
-    Choices(2) = " " + CHR$(0)
-
-    Choices(3) = "Classic Mode"
-    Info(3) = BestText$(BestOf&(ZENMODE, FLASHMODE))
-    Tip(1) = "Your goal in Classic Mode is to make"
-    Tip(2) = "as many points as you can by merging"
-    Tip(3) = "same color blocks and by creating"
-    Tip(4) = "lines of four blocks of the same shade."
-    Tip(5) = "There are three different skills to"
-    Tip(6) = "choose from: ZEN, NORMAL and FLASH."
-    Tip(8) = "Can you believe your eyes?"
-    Tips(3) = TipImage&(320, Tip())
-
-    Choices(4) = "Fill Mode"
-    Info(4) = BestText$(Highscore&(FILLMODE))
-    Tip(1) = "In Fill Mode you have to tweak your brain"
-    Tip(2) = "to do the opposite of what you did in Classic:"
-    Tip(3) = "now it's time to pile blocks up and avoid"
-    Tip(4) = "merging them at all costs. If you happen"
-    Tip(5) = "to forget your goal and end up connecting"
-    Tip(6) = "them, an electric response is triggered."
-    Tip(8) = "Do you have what it takes?"
-    Tips(4) = TipImage&(400, Tip())
-
-    Choices(5) = "Settings"
-    Choices(6) = " " + CHR$(0)
-    Choices(7) = "Quit"
-    MainMenu& = Menu&(3, 7, Choices(), Info(), Tips())
-END FUNCTION
-
-FUNCTION SkillMenu&
-    'Returns the chosen game mode, or 0 to go back
-    REDIM Choices(1 TO 6) AS STRING, Info(1 TO 6) AS STRING, Tips(1 TO 6) AS LONG
-    DIM Choice AS LONG
-
-    Choices(1) = "SKILLS" + CHR$(0)
-    Choices(2) = "Zen"
-    Info(2) = BestText$(Highscore&(ZENMODE))
-    Choices(3) = "Normal"
-    Info(3) = BestText$(Highscore&(NORMALMODE))
-    Choices(4) = "Flash"
-    Info(4) = BestText$(Highscore&(FLASHMODE))
-    Choices(5) = " " + CHR$(0)
-    Choices(6) = "Go back"
-
-    Choice = Menu&(2, 6, Choices(), Info(), Tips())
-    SkillMenu& = 0
-    IF Choice = 2 THEN SkillMenu& = ZENMODE
-    IF Choice = 3 THEN SkillMenu& = NORMALMODE
-    IF Choice = 4 THEN SkillMenu& = FLASHMODE
-END FUNCTION
-
-SUB SettingsMenu
-    DIM Choice AS LONG
-
-    Choice = 1
-    DO
-        REDIM Choices(1 TO 5) AS STRING, Info(1 TO 5) AS STRING, Tips(1 TO 5) AS LONG
-        IF Settings.SoundOn THEN Choices(1) = "Sound: ON" ELSE Choices(1) = "Sound: OFF"
-        IF Settings.MusicOn THEN Choices(2) = "Music: ON" ELSE Choices(2) = "Music: OFF"
-        SELECT CASE Settings.ColorMode
-            CASE 0: Choices(3) = "Color: AUTO"
-            CASE 1: Choices(3) = "Color: GREEN"
-            CASE 2: Choices(3) = "Color: ORANGE"
-            CASE 3: Choices(3) = "Color: BLUE"
-            CASE 4: Choices(3) = "Color: PINK"
-        END SELECT
-        Choices(4) = "Reset Highscores"
-        IF BestOf&(ZENMODE, FILLMODE) = 0 THEN Choices(4) = Choices(4) + CHR$(0)
-        Info(4) = "Can't be undone."
-        Choices(5) = "Return"
-
-        Choice = Menu&(Choice, 5, Choices(), Info(), Tips())
-        SELECT CASE Choice
-            CASE 1
-                Settings.SoundOn = -1 - Settings.SoundOn
-            CASE 2
-                Settings.MusicOn = -1 - Settings.MusicOn
-                IF Settings.MusicOn THEN PlaySong ZENSONG, MENUVOLUME ELSE StopSong ZENSONG
-            CASE 3
-                Settings.ColorMode = (Settings.ColorMode + 1) MOD (Palettes + 1)
-                NextPalette
-            CASE 4
-                IF ConfirmReset& THEN
-                    ClearHighscores
-                    Choice = 1 'there is nothing left to reset
-                END IF
-        END SELECT
-        SaveSettings
-    LOOP UNTIL Choice = 5
+SUB GoToMainMenu
+    _KEYCLEAR 'Clears keyboard buffer to avoid unwanted ESCs - Thanks, Steve.
+    NextPalette
+    PlaySong ZENSONG, MENUVOLUME
+    BarFrames = 0
+    OpenMenu MAINMENU, 3
 END SUB
 
-FUNCTION ConfirmReset&
-    REDIM Choices(1 TO 2) AS STRING, Info(1 TO 2) AS STRING, Tips(1 TO 2) AS LONG
+SUB OpenMenu (WhichMenu AS LONG, FirstChoice AS LONG)
+    'Shows a menu over the board, with blocks falling behind it unless it's a pause
+    IF InGame = False THEN
+        PaletteStart = Seconds#
+        IF State <> INMENU OR CurrentMenu = PAUSEMENU THEN 'the board of the intro or of a game
+            ERASE Board
+            BlockPut = True
+        END IF
+    END IF
+    CurrentMenu = WhichMenu
+    FillMenu
+    MenuChoice = FirstChoice
+    ChoiceStart = Seconds#
+    ForgetMouse
+    SetState INMENU
+    TickMenu
+END SUB
 
-    Choices(1) = "Reset"
-    Choices(2) = "Cancel"
-    ConfirmReset& = False
-    IF Menu&(2, 2, Choices(), Info(), Tips()) = 1 THEN ConfirmReset& = True
-END FUNCTION
+SUB FillMenu
+    'The items of CurrentMenu
+    DIM i AS LONG
+
+    MenuSize = 0
+    FOR i = 1 TO MaxMenuItems
+        MenuInfo(i) = ""
+    NEXT i
+
+    SELECT CASE CurrentMenu
+        CASE MAINMENU
+            AddItem "Cloned Shades", False
+            AddItem " ", False
+            AddItem "Classic Mode", True
+            MenuInfo(3) = BestText$(BestOf&(ZENMODE, FLASHMODE))
+            AddItem "Fill Mode", True
+            MenuInfo(4) = BestText$(Highscore&(FILLMODE))
+            AddItem "Settings", True
+            AddItem " ", False
+            AddItem "Quit", True
+        CASE SKILLMENU
+            AddItem "SKILLS", False
+            AddItem "Zen", True
+            MenuInfo(2) = BestText$(Highscore&(ZENMODE))
+            AddItem "Normal", True
+            MenuInfo(3) = BestText$(Highscore&(NORMALMODE))
+            AddItem "Flash", True
+            MenuInfo(4) = BestText$(Highscore&(FLASHMODE))
+            AddItem " ", False
+            AddItem "Go back", True
+        CASE SETTINGSMENU
+            IF Settings.SoundOn THEN AddItem "Sound: ON", True ELSE AddItem "Sound: OFF", True
+            IF Settings.MusicOn THEN AddItem "Music: ON", True ELSE AddItem "Music: OFF", True
+            SELECT CASE Settings.ColorMode
+                CASE 1: AddItem "Color: GREEN", True
+                CASE 2: AddItem "Color: ORANGE", True
+                CASE 3: AddItem "Color: BLUE", True
+                CASE 4: AddItem "Color: PINK", True
+                CASE ELSE: AddItem "Color: AUTO", True
+            END SELECT
+            AddItem "Reset Highscores", BestOf&(ZENMODE, FILLMODE)
+            MenuInfo(4) = "Can't be undone."
+            AddItem "Return", True
+        CASE RESETMENU
+            AddItem "Reset", True
+            AddItem "Cancel", True
+        CASE PAUSEMENU
+            AddItem "Quit", True
+            AddItem "Resume", True
+    END SELECT
+END SUB
+
+SUB AddItem (Text AS STRING, Available AS LONG)
+    'Titles, spaces and items that make no sense now are not available
+    MenuSize = MenuSize + 1
+    MenuText(MenuSize) = Text
+    MenuAvailable(MenuSize) = Available
+END SUB
 
 FUNCTION BestText$ (Best AS LONG)
     IF Best > 0 THEN BestText$ = "Best: " + TRIM$(Best) ELSE BestText$ = ""
 END FUNCTION
 
-FUNCTION Menu& (FirstChoice AS LONG, MaxChoice AS LONG, Choices() AS STRING, Info() AS STRING, Tips() AS LONG)
-    'Displays Choices() over the board, with blocks falling behind them unless InGame,
-    'and returns the one that the player chooses. ESC chooses the last one.
-    'Info() is a line of text for each choice, and Tips() are images that show up when
-    'a choice has been selected for a while. Tips are freed at the end.
-    CONST TipTime = 3, PaletteTime = 3.5
-    DIM Choice AS LONG, DrawnChoice AS LONG, Done AS LONG, i AS LONG, k AS STRING
-    DIM PaletteStart AS DOUBLE, StartTime AS DOUBLE
-    DIM MouseItem AS LONG, MouseWasDown AS LONG, MouseX AS LONG, MouseY AS LONG
+SUB TickMenu
+    DIM k AS STRING
 
-    DO WHILE _MOUSEINPUT: LOOP
-    MouseWasDown = _MOUSEBUTTON(1)
-    MouseX = _MOUSEX
-    MouseY = _MOUSEY
-
-    DemoMode = True
-    InMenu = True
-    Choice = FirstChoice
+    IF StateTicks > 0 THEN
+        k = MenuKey$
+        SELECT CASE k
+            CASE ArrowKey$("P")
+                DO
+                    MenuChoice = MenuChoice MOD MenuSize + 1
+                LOOP WHILE MenuAvailable(MenuChoice) = 0
+                ChoiceStart = Seconds#
+            CASE ArrowKey$("H")
+                DO
+                    MenuChoice = (MenuChoice + MenuSize - 2) MOD MenuSize + 1
+                LOOP WHILE MenuAvailable(MenuChoice) = 0
+                ChoiceStart = Seconds#
+            CASE CHR$(13)
+                ChooseItem MenuChoice
+                EXIT SUB
+            CASE CHR$(27) 'ESC chooses the last one
+                ChooseItem MenuSize
+                EXIT SUB
+        END SELECT
+    END IF
+    StateTicks = StateTicks + 1
 
     IF InGame = False THEN
-        PaletteStart = Seconds#
-        ERASE Board
-        BlockPut = True
+        IF Elapsed#(PaletteStart) >= PaletteTime THEN
+            NextPalette
+            PaletteStart = Seconds#
+        END IF
+        MoveDemo
     END IF
+END SUB
 
-    StartTime = Seconds#
-    DO
-        _LIMIT 30
-        IF InGame = False THEN
-            IF Elapsed#(PaletteStart) >= PaletteTime THEN
-                NextPalette
-                PaletteStart = Seconds#
+SUB ChooseItem (Item AS LONG)
+    SELECT CASE CurrentMenu
+        CASE MAINMENU
+            SELECT CASE Item
+                CASE 3: OpenMenu SKILLMENU, 2
+                CASE 4: StartGame FILLMODE
+                CASE 5: OpenMenu SETTINGSMENU, 1
+                CASE 7: SetState QUITTING
+            END SELECT
+        CASE SKILLMENU
+            SELECT CASE Item
+                CASE 2: StartGame ZENMODE
+                CASE 3: StartGame NORMALMODE
+                CASE 4: StartGame FLASHMODE
+                CASE 6: GoToMainMenu
+            END SELECT
+        CASE SETTINGSMENU: ChooseSetting Item
+        CASE RESETMENU
+            IF Item = 1 THEN ClearHighscores
+            SaveSettings
+            'After resetting there is nothing left to reset
+            IF Item = 1 THEN OpenMenu SETTINGSMENU, 1 ELSE OpenMenu SETTINGSMENU, 4
+        CASE PAUSEMENU
+            IF Item = 1 THEN
+                EndGame
+            ELSE
+                PlayGameSong
+                SetState FALLING
+                MoveBlock
             END IF
-            DemoFrame
-        END IF
+    END SELECT
+END SUB
 
-        IF Choice <> DrawnChoice THEN
-            DrawMenu Choice, MaxChoice, Choices(), Info()
-            UpdateScreen
-            DrawnChoice = Choice
-        END IF
-        IF Elapsed#(StartTime) >= TipTime AND Tips(Choice) < -1 THEN MenuTip = Tips(Choice)
+SUB ChooseSetting (Item AS LONG)
+    SELECT CASE Item
+        CASE 1
+            Settings.SoundOn = -1 - Settings.SoundOn
+        CASE 2
+            Settings.MusicOn = -1 - Settings.MusicOn
+            IF Settings.MusicOn THEN PlaySong ZENSONG, MENUVOLUME ELSE StopSong ZENSONG
+        CASE 3
+            Settings.ColorMode = (Settings.ColorMode + 1) MOD (Palettes + 1)
+            NextPalette
+        CASE 4
+            OpenMenu RESETMENU, 2
+            EXIT SUB
+    END SELECT
+    SaveSettings
+    IF Item = 5 THEN GoToMainMenu ELSE OpenMenu SETTINGSMENU, Item
+END SUB
 
-        k = INKEY$
-
-        'Pointing at an item selects it, clicking confirms it
-        DO WHILE _MOUSEINPUT
-            MouseItem = MenuItemAt&(_MOUSEY, MaxChoice, Choices())
-            IF MouseItem > 0 AND MouseItem <> Choice AND (_MOUSEX <> MouseX OR _MOUSEY <> MouseY OR _MOUSEBUTTON(1) <> 0) THEN
-                Choice = MouseItem
-                StartTime = Seconds#
-                MenuTip = 0
-            END IF
-            MouseX = _MOUSEX
-            MouseY = _MOUSEY
-            IF _MOUSEBUTTON(1) <> 0 AND MouseWasDown = 0 AND MouseItem > 0 THEN k = CHR$(13)
-            MouseWasDown = _MOUSEBUTTON(1)
-        LOOP
-
-        SELECT CASE k
-            CASE ArrowKey$("P"), ArrowKey$("H")
-                DO
-                    IF k = ArrowKey$("P") THEN Choice = Choice MOD MaxChoice + 1 ELSE Choice = (Choice + MaxChoice - 2) MOD MaxChoice + 1
-                LOOP WHILE RIGHT$(Choices(Choice), 1) = CHR$(0)
-                StartTime = Seconds#
-                MenuTip = 0
-            CASE CHR$(13)
-                Done = True
-            CASE CHR$(27)
-                Choice = MaxChoice
-                Done = True
-        END SELECT
-    LOOP UNTIL Done
-
-    InMenu = False
-    DemoMode = False
-    FillOverlay _RGBA32(255, 255, 255, 100)
-    MenuTip = 0
-    FOR i = 1 TO MaxChoice
-        IF Tips(i) < -1 THEN _FREEIMAGE Tips(i)
-    NEXT i
-    Menu& = Choice
-END FUNCTION
-
-SUB DemoFrame
+SUB MoveDemo
     'Blocks piling up behind the menus
-    CONST Speed = 1
     DIM Result AS LONG
 
     IF BlockPut THEN
-        NewBlock
+        StartBlock
         EXIT SUB
     END IF
-
-    Result = StepBlock&(Speed)
+    Result = StepBlock&(1)
     IF Result <> BLOCKFALLING THEN PlayDrop
-    IF Result <> BLOCKFALLING AND CurrentRow = Rows THEN
-        'A column is full: start over with an empty board
-        ERASE Board
-        EXIT SUB
-    END IF
-    UpdateScreen
+    'When a column is full, start over with an empty board
+    IF Result <> BLOCKFALLING AND CurrentRow = Rows THEN ERASE Board
 END SUB
 
 'Time --------------------------------------------------------------------

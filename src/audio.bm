@@ -32,7 +32,7 @@ SUB PlayDrop
     DIM i AS LONG
 
     i = RandomInt&(3)
-    IF DemoMode = False THEN PlaySound DropSound(i)
+    IF InGame THEN PlaySound DropSound(i)
 END SUB
 
 SUB PlaySong (Song AS LONG, Volume AS SINGLE)

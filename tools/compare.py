@@ -15,37 +15,30 @@ import argparse, hashlib, os, pickle, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# The version to compare with. 17f0338 plays exactly like 1.1, but for the differences listed
+# The version to compare with. 3fe2d5b plays exactly like 1.1, but for the differences listed
 # in this file at that commit.
-REFERENCE = "17f0338"
+REFERENCE = "3fe2d5b"
 
 # Intended differences from it, applied to its source so that the rest can be compared
 FIXES = [
-    # The whole screen is drawn in every frame, so nothing is left over from earlier ones:
-    # the board is clear when a menu opens, and its blocks change color together
-    ("        ERASE Board\n        BlockPut = True\n", "        ERASE Board\n        DrawBoard\n        BlockPut = True\n"),
-    ("        EXIT SUB\n    END IF\n    EraseFallingBlock Speed\n", "        EXIT SUB\n    END IF\n    DrawBoard\n"),
-    ("    IF DemoMode THEN EXIT SUB\n    PlaySound Whistle\n", "    IF DemoMode THEN DrawBoard: DrawFallingBlock: EXIT SUB\n    PlaySound Whistle\n"),
-    # the bar at the top stays whole when a block passes, after a pause and after a line
-    ("DIM SHARED PrevY AS LONG", "DIM SHARED BarFrames AS LONG, PrevY AS LONG"),
-    ("    Speed = Modes(GameMode).Speed\n", "    Speed = Modes(GameMode).Speed\n    BarFrames = 0\n"),
-    ("        IF Opacity < 255 THEN\n            Opacity = Opacity + 1\n            DrawNextShade Opacity\n        END IF\n", "        BarFrames = BarFrames + 1\n        DrawNextShade 0\n"),
-    ("    LINE (0, 0)-(599, 15), _RGBA32(Shades(NextShade).R, Shades(NextShade).G, Shades(NextShade).B, Opacity), BF\n", "    DrawBackground 0, 0, 599, 15\n    LINE (0, 0)-(599, 15), _RGBA32(Shades(NextShade).R, Shades(NextShade).G, Shades(NextShade).B, INT(255 * (1 - EXP(-BarFrames * BarFrames / 510)))), BF\n"),
-    ("        RemoveLine Row\n        DrawBoard\n", "        RemoveLine Row\n        DrawBoard\n        IF BarFrames THEN DrawNextShade 0\n"),
-    # a merged block has exactly the color of its shade
-    ("        MergeDown\n", "        MergeDown\n        DrawBlock CurrentColumn, Y, CurrentShade\n"),
-    # and the colors on the way there are rounded once, instead of at each step
-    ("_RGB32(R, G, B), BF\n        IF Modes", "_RGB32(TestMix&(R, Shades(CurrentShade).R, Shades(CurrentShade + 1).R, i), TestMix&(G, Shades(CurrentShade).G, Shades(CurrentShade + 1).G, i), TestMix&(B, Shades(CurrentShade).B, Shades(CurrentShade + 1).B, i)), BF\n        IF Modes"),
-    ("SUB AnimateLine (", """FUNCTION TestMix& (Was AS SINGLE, A AS LONG, B AS LONG, i AS LONG)
-    DIM Mixed AS LONG
-    Mixed = INT(A + (B - A) * ((i + 1) / 32) + .5)
-    IF ABS(Mixed - Was) > 1 THEN PRINT #99, "The color is too different"
-    TestMix& = Mixed
-END FUNCTION
-
-SUB AnimateLine ("""),
-    # and the end screen shows the last block where it landed
-    ("            GameOver = True\n            EXIT SUB\n", "            GameOver = True\n            DrawBoard\n            DrawNextShade 0\n            EXIT SUB\n"),
+    # Exactly one frame is drawn for each step of anything, waiting included
+    ("        PrintCentered _HEIGHT \\ 2 - _FONTHEIGHT \\ 2 + _FONTHEIGHT, Text, Shade&(5)\n        UpdateScreen\n", "        PrintCentered _HEIGHT \\ 2 - _FONTHEIGHT \\ 2 + _FONTHEIGHT, Text, Shade&(5)\n"),
+    ("        _DELAY .5\n", "        DIM TestWait AS LONG\n        FOR TestWait = 1 TO 15\n            _LIMIT 30\n            UpdateScreen\n        NEXT\n"),
+    ("    IF Result <> BLOCKFALLING AND CurrentRow = Rows THEN\n        'A column is full: start over with an empty board\n        ERASE Board\n        EXIT SUB\n    END IF\n    UpdateScreen\n", "    IF Result <> BLOCKFALLING AND CurrentRow = Rows THEN ERASE Board\n"),
+    ("    _PUTIMAGE , GameScreen\n    _PUTIMAGE , OverlayGraphics\n    _DISPLAY\n    _DEST GameScreen\n", "    _DEST GameScreen\n"),
+    ("        _LIMIT 30\n        k = INKEY$\n", "        _LIMIT 60\n        _PUTIMAGE , GameScreen, MainScreen\n        _PUTIMAGE , OverlayGraphics, MainScreen\n        _DISPLAY\n        k = INKEY$\n"),
+    # The menu is drawn in every frame, so its colors and its tip are always up to date
+    ("        IF Choice <> DrawnChoice THEN\n            DrawMenu Choice, MaxChoice, Choices(), Info()\n            UpdateScreen\n            DrawnChoice = Choice\n        END IF\n", "        DrawMenu Choice, MaxChoice, Choices(), Info()\n"),
+    ("THEN MenuTip = Tips(Choice)\n", "THEN MenuTip = Tips(Choice)\n        UpdateScreen\n"),
+    # The blocks behind the menus carry on when another menu opens
+    ("        ERASE Board\n        BlockPut = True\n", "        IF TestMenuOpen = 0 THEN ERASE Board: BlockPut = True\n        TestMenuOpen = 1\n"),
+    ("    GameMode = Mode\n", "    GameMode = Mode\n    TestMenuOpen = 0\n"),
+    ("DIM SHARED BarFrames AS LONG", "DIM SHARED TestMenuOpen AS LONG, BarFrames AS LONG"),
+    # The random numbers start before the intro, and it goes straight to the menu
+    ("LoadSounds\nPlayIntro\n\nNextShade = RandomInt&(3)\n", "RANDOMIZE TIMER\nLoadSounds\nNextShade = RandomInt&(3)\nPlayIntro\n"),
+    ("_DEST GameScreen\nUpdateScreen\n\nRANDOMIZE TIMER\n", "_DEST GameScreen\n"),
+    # Quitting is over at once
+    ("        DropBlock\n", "        DropBlock\n        IF GameEnded THEN EXIT DO\n"),
 ]
 
 TRACE = r'''
@@ -53,7 +46,8 @@ SUB TraceFrame
     DIM h AS _UNSIGNED LONG, m AS _MEM, o AS _OFFSET, p AS _UNSIGNED LONG, r AS LONG, c AS LONG, s AS STRING
     TestFrame = TestFrame + 1
     TestIdle = 0
-    TestClock = TestClock + .04
+    @STEP
+    IF TestFrame > 1 THEN TestClock = TestClock + TestStep
     FOR r = 12 TO 1 STEP -1
         FOR c = 1 TO 4
             IF Board(r, c).State THEN s = s + CHR$(48 + Board(r, c).Shade) ELSE s = s + "."
@@ -75,14 +69,13 @@ SUB TraceFrame
     IF TestFrame >= VAL(COMMAND$(2)) THEN CLOSE #99: SYSTEM
     TestRnd = (TestRnd * 1103515245 + 12345) AND 2147483647
     r = (TestRnd \ 65536) MOD 1000
-    IF InGame AND NOT InMenu AND TestFrame MOD 400 = 0 THEN
+    IF @PLAYING AND TestFrame MOD 400 = 0 THEN
         'Real rows are hard to complete: make one out of whatever is at the bottom
         IF Board(1, 1).State AND Board(1, 2).State AND Board(1, 3).State AND Board(1, 4).State THEN
             FOR c = 1 TO 4: Board(1, c).Shade = 5: NEXT
-            @REDRAW
         END IF
     END IF
-    IF InGame AND NOT InMenu THEN
+    IF @PLAYING THEN
         'Mostly looks for a block of the same shade to land on, as people do
         c = CurrentColumn
         FOR p = 1 TO 4
@@ -163,7 +156,7 @@ def testable(text):
         if n < least: sys.exit("compare.py: nothing matches " + pattern)
         return text
     text = swap(r"\$EXEICON.*", "$CONSOLE:ONLY", text)
-    text = swap(r"(?m)^OPTION _EXPLICIT$", "OPTION _EXPLICIT\n_DEST _CONSOLE\nDIM SHARED TestFrame AS LONG, TestIdle AS LONG, TestClock AS DOUBLE, TestKey AS STRING, TestRnd AS _INTEGER64, TestSounds AS LONG\n"
+    text = swap(r"(?m)^OPTION _EXPLICIT$", "OPTION _EXPLICIT\n_DEST _CONSOLE\nDIM SHARED TestFrame AS LONG, TestIdle AS LONG, TestClock AS DOUBLE, TestStep AS DOUBLE, TestKey AS STRING, TestRnd AS _INTEGER64, TestSounds AS LONG\n"
         "DIM SHARED TestName(1 TO 50) AS STRING, TestVolume(1 TO 50) AS SINGLE, TestPlaying(1 TO 50) AS LONG\n"
         'OPEN "trace.txt" FOR OUTPUT AS #99\nTestRnd = VAL(COMMAND$(1)) * 7919', text)
     text = swap(r"(?m)^\s*(SCREEN MainScreen|_TITLE .*)$", "", text, 2)
@@ -172,7 +165,7 @@ def testable(text):
     text = re.sub(r"\bTIMER\(\w+\) (ON|OFF|FREE)", "TestClock = TestClock", text)
     text = re.sub(r"\bTIMER\(\.001\)", "TestClock", text)
     text = re.sub(r"(?<![\w.])TIMER\b(?!\()", "TestClock", text)
-    text = swap(r"\b_(LIMIT|DELAY) [\w.()]+", "TestClock = TestClock", text)
+    text = swap(r"\b_LIMIT ([\w.()]+)", r"TestStep = 1 / \1", text)
     text = swap(r"(?m)\b_DISPLAY\b", "TraceFrame", text)
     text = swap(r"INKEY\$", "TestInkey$", text)
     text = swap(r"\b_KEYCLEAR\b", 'TestKey = ""', text)
@@ -182,7 +175,9 @@ def testable(text):
     for a, b in (("PLAYCOPY", "Play"), ("VOL", "Vol"), ("LOOP", "Loop"), ("STOP", "Stop")):
         text = swap(r"\b_SND" + a + r"\b", "Test" + b, text)
     text = re.sub(r"\b_(ICON \w+|SCREENMOVE _MIDDLE)", "TestClock = TestClock", text)
-    return text + TRACE.replace("@REDRAW", "DrawBoard: IF BarFrames THEN DrawNextShade 0" if "SUB DrawBoard" in text else "")
+    one_loop = "SUB Advance" in text # animations are counted in ticks of the clock
+    trace = TRACE.replace("@STEP", "TestStep = TickTime#" if one_loop else "")
+    return text + trace.replace("@PLAYING", "InGame AND State <> INMENU" if one_loop else "InGame AND NOT InMenu")
 
 def main():
     ap = argparse.ArgumentParser()
