@@ -16,6 +16,7 @@
 - The mouse works in menus and on the end screen.
 - "Cancel" is now preselected when resetting highscores.
 - Sounds and images moved to the `assets` folder.
+- Ready-to-play packages for Windows, macOS and Linux.
 
 ## 1.0
 

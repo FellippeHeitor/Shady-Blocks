@@ -17,12 +17,20 @@ Choose where each falling block lands.
 | Menus | Up, Down, Enter | Point and click |
 | Pause | Esc | |
 
+## Installing
+
+Download the file for your system from the [releases page](https://github.com/FellippeHeitor/Cloned-Shades/releases) and unpack it. There is nothing to install.
+
+- **Windows:** open `shades.exe`. If SmartScreen appears, choose *More info*, then *Run anyway*.
+- **macOS:** move *Cloned Shades* to your Applications folder. The first time, macOS will refuse to open it: go to *System Settings > Privacy & Security* and choose *Open Anyway*.
+- **Linux:** run `./shades` from the unpacked folder.
+
 ## Modes
 
 - **Classic:** score by merging blocks and clearing rows, at one of three speeds: Zen, Normal or Flash.
 - **Fill:** the opposite. Pile blocks up and avoid merging, because merges and rows cost points.
 
-Settings and highscores are saved in `shades.dat`, next to the program.
+Settings and highscores are saved in `shades.dat`, next to the program. The macOS app keeps them in `~/Library/Application Support/Cloned Shades` instead.
 
 ## Building
 
@@ -34,8 +42,10 @@ qb64pe -x shades.bas -o shades
 
 Keep the `assets/` folder next to the program.
 
+To make the macOS app, run `tools/make_macos_app.sh path/to/qb64pe`. To check the game rules, run `tools/test_board.sh path/to/qb64pe`.
+
 ## More
 
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version
-- [docs/RETROSPECTIVE.md](docs/RETROSPECTIVE.md): a critical look back at how 1.0 was made
+- [docs/RETROSPECTIVE.md](https://github.com/FellippeHeitor/Cloned-Shades/blob/master/docs/RETROSPECTIVE.md): a critical look back at how 1.0 was made
 - [credits.txt](credits.txt): music and sound effects
