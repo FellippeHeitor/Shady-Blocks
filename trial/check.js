@@ -94,8 +94,17 @@ server.listen(0, "127.0.0.1", async () => {
                 for (const x of [340, 50, 240, 150]) { await touch("touchStart", x, 300); await wait(120); cols.push((await peek()).col); await touch("touchEnd"); await wait(60); }
                 report(cols.join() === "3,0,2,1", "touch picks the column under the finger", "wanted 3,0,2,1, got " + cols);
                 await shot("phone");
-                const before = (await peek()).score; await touch("touchStart", 200, 250); await wait(50); for (let y = 270; y <= 390; y += 20) { await touch("touchMove", 200, y); await wait(16); }
-                await wait(700); await touch("touchEnd"); report((await peek()).score > before, "swipe down drops the block");
+                // Holding speeds up the block, in its column, until the finger lifts or it lands
+                const newBlock = async () => { for (let i = 0; i < 400 && (await peek()).y > 40; i++) await wait(15); };
+                await newBlock(); const a = await peek(); await touch("touchStart", 50, 300); await touch("touchEnd"); await wait(300); const b = await peek();
+                report(b.col === 0 && b.y - a.y < 120, "a tap doesn't speed up the block", `moved ${Math.round(b.y - a.y)}`);
+                await newBlock(); await touch("touchStart", 50, 300); await wait(320); await touch("touchMove", 340, 330); await wait(200); const h = await peek();
+                await touch("touchEnd"); await wait(60); const f = await peek(); await wait(300); const g = await peek();
+                report(h.col === 0 && h.y > 180, "holding speeds up the block, in its column", `column ${h.col}, y ${Math.round(h.y)}`);
+                report(g.y - f.y < 120 && g.score === f.score, "letting go slows it down again", `moved ${Math.round(g.y - f.y)}`);
+                await newBlock(); const c = await peek(); await touch("touchStart", 240, 300); let d = c; for (let i = 0; i < 100 && d.score === c.score; i++) { await wait(20); d = await peek(); }
+                await wait(600); const e = await peek(); await touch("touchEnd");
+                report(d.score > c.score && e.score === d.score && e.y < 200, "the next block waits for a new press", `y ${Math.round(e.y)}`);
                 for (const rate of [1, 4, 6]) {
                     await send("Emulation.setCPUThrottlingRate", { rate }); await wait(300);
                     const fps = await run("new Promise(r => { let n = 0; const o = QB.sub__Display; QB.sub__Display = function () { n++; return o.apply(QB, arguments); }; setTimeout(() => { QB.sub__Display = o; r(n / 3); }, 3000); })");

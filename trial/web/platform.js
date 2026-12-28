@@ -38,6 +38,12 @@ const Platform = window.ShadesPlatform || (function () { // only once, even if t
         QB[name] = () => Math.floor(position.call(QB) * GX.canvas()[full] / GX.canvas()[shown]);
     }
 
+    // Holding a finger down is a move in the game: no menu, magnifier or text selection
+    addEventListener("contextmenu", event => event.preventDefault());
+    const style = document.createElement("style");
+    style.textContent = "html, body, #gx-canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }";
+    document.head.appendChild(style);
+
     // Fits the game's screen to the window, keeping its shape
     function fitScreen() {
         const canvas = GX.canvas();

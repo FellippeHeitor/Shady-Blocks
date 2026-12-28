@@ -5,6 +5,7 @@ OPTION _EXPLICIT
 
 CONST BoardW = 600, BoardH = 800, BlockW = 150, BlockH = 66
 CONST FallSeconds = 4, DropSeconds = .25
+CONST HoldDelay = .25, HoldSeconds = .6 'holding the finger or button down speeds up the block
 
 TYPE SettingsFile 'the same layout as shades.dat in 1.x
     ID AS STRING * 13
@@ -21,7 +22,7 @@ DIM SHARED Settings AS SettingsFile
 DIM SHARED MainScreen AS LONG, GameScreen AS LONG, Background AS LONG
 DIM SHARED DropSound AS LONG, Music AS LONG
 DIM SHARED BlockCol AS LONG, BlockY AS SINGLE, BlockShade AS LONG, Dropping AS LONG
-DIM SHARED Score AS LONG, Dragging AS LONG, DragX AS LONG, DragY AS LONG
+DIM SHARED Score AS LONG, Pressing AS LONG, HeldFor AS SINGLE
 DIM Before AS DOUBLE, Now AS DOUBLE, Elapsed AS DOUBLE, k AS LONG
 
 MainScreen = _NEWIMAGE(BoardW, BoardH, 32)
@@ -49,10 +50,12 @@ DO
     IF k = 19200 AND BlockCol > 0 THEN BlockCol = BlockCol - 1
     IF k = 19712 AND BlockCol < 3 THEN BlockCol = BlockCol + 1
     IF k = 20480 THEN Dropping = 1
-    ReadPointer
+    ReadPointer Elapsed
 
     IF Dropping = 1 THEN
         BlockY = BlockY + BoardH / DropSeconds * Elapsed
+    ELSEIF Pressing = 1 AND HeldFor >= HoldDelay THEN
+        BlockY = BlockY + BoardH / HoldSeconds * Elapsed
     ELSE
         BlockY = BlockY + BoardH / FallSeconds * Elapsed
     END IF
@@ -69,7 +72,7 @@ SUB NewBlock
     BlockShade = INT(RND * 5) + 1
     BlockY = -BlockH
     Dropping = 0
-    Dragging = 0
+    IF Pressing = 1 THEN Pressing = 2 'don't speed this one up until a new press
 END SUB
 
 SUB Land
@@ -82,22 +85,25 @@ SUB Land
     NewBlock
 END SUB
 
-SUB ReadPointer
-    'Mouse or finger: a tap picks the column, dragging down drops the block
+SUB ReadPointer (Elapsed AS DOUBLE)
+    'Mouse or finger: a press picks the column, and holding it speeds up the block.
+    'Pressing is 0 when up, 1 when down, and 2 when still down from the last block.
     DO WHILE _MOUSEINPUT: LOOP
-    IF _MOUSEBUTTON(1) THEN
-        IF Dragging = 0 THEN
-            Dragging = 1
-            DragX = _MOUSEX
-            DragY = _MOUSEY
-        END IF
-        BlockCol = INT(_MOUSEX / BlockW)
-        IF BlockCol < 0 THEN BlockCol = 0
-        IF BlockCol > 3 THEN BlockCol = 3
-        IF _MOUSEY - DragY > 120 THEN Dropping = 1
-    ELSE
-        Dragging = 0
+    IF _MOUSEBUTTON(1) = 0 THEN
+        Pressing = 0
+        EXIT SUB
     END IF
+    IF Pressing = 2 THEN EXIT SUB
+    IF Pressing = 0 THEN
+        Pressing = 1
+        HeldFor = 0
+    ELSE
+        HeldFor = HeldFor + Elapsed
+    END IF
+    IF HeldFor >= HoldDelay THEN EXIT SUB 'the column is locked while it speeds up
+    BlockCol = INT(_MOUSEX / BlockW)
+    IF BlockCol < 0 THEN BlockCol = 0
+    IF BlockCol > 3 THEN BlockCol = 3
 END SUB
 
 SUB DrawFrame
