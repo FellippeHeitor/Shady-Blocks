@@ -28,7 +28,6 @@ SUB PrepareIntro
     CurrentShade = 2
     BlockPut = True
 
-    DrawBoard
     UpdateScreen
     IF INSTR(_OS$, "WIN") THEN _SCREENMOVE _MIDDLE
 END SUB
@@ -55,7 +54,6 @@ SUB PlayGame (Mode AS LONG)
     GameMode = Mode
     ResetGame
     PreviousScore = -1
-    DrawBoard
 
     StopSong ZENSONG 'the menu's
     ShowGetReady 3
@@ -83,6 +81,7 @@ SUB PlayGame (Mode AS LONG)
     END IF
     GameOver = False
     GameEnded = False
+    BarFrames = 0
 END SUB
 
 SUB ShowGetReady (CountDown AS LONG)
@@ -108,7 +107,6 @@ END SUB
 
 SUB NewBlock
     StartBlock
-    PrevY = Y
     IF DemoMode THEN EXIT SUB
     PlaySound Whistle
     AnimateNewBlock
@@ -116,7 +114,7 @@ END SUB
 
 SUB DropBlock
     'The player moves the block until it lands
-    DIM Speed AS LONG, Opacity AS LONG, Result AS LONG, OldColumn AS LONG, k AS STRING
+    DIM Speed AS LONG, Result AS LONG, Moved AS LONG, k AS STRING
 
     Speed = Modes(GameMode).Speed
     DO
@@ -128,12 +126,7 @@ SUB DropBlock
             EXIT SUB
         END IF
 
-        EraseFallingBlock Speed
-        IF Opacity < 255 THEN
-            Opacity = Opacity + 1
-            DrawNextShade Opacity
-        END IF
-        DrawFallingBlock
+        BarFrames = BarFrames + 1
         UpdateScreen
         IF Result = BLOCKLANDED THEN EXIT SUB 'keys are for the next block now
 
@@ -142,11 +135,9 @@ SUB DropBlock
             CASE ArrowKey$("P")
                 Speed = BlockHeight
             CASE ArrowKey$("K")
-                OldColumn = CurrentColumn
-                IF MoveSideways&(-1) THEN EraseBlock OldColumn, Y
+                Moved = MoveSideways&(-1)
             CASE ArrowKey$("M")
-                OldColumn = CurrentColumn
-                IF MoveSideways&(1) THEN EraseBlock OldColumn, Y
+                Moved = MoveSideways&(1)
             CASE CHR$(27)
                 PauseGame
         END SELECT
@@ -160,7 +151,6 @@ SUB PauseGame
     Choices(1) = "Quit"
     Choices(2) = "Resume"
     IF Menu&(1, 2, Choices(), Info(), Tips()) = 1 THEN GameEnded = True ELSE PlayGameSong
-    DrawBoard
 END SUB
 
 SUB MergeBlocks
@@ -192,7 +182,6 @@ SUB ClearLines
         END IF
         AnimateLine Row
         RemoveLine Row
-        DrawBoard
         PlayDrop
     LOOP
 END SUB
@@ -252,6 +241,7 @@ SUB ShowEndScreen
     NEXT i
 
     'The message opens up from the middle of the window
+    DrawGame
     _DEST MainScreen
     Middle = _HEIGHT(MainScreen) / 2
     FOR i = 1 TO Middle STEP BlockHeight / 2
@@ -490,11 +480,8 @@ SUB DemoFrame
     IF Result <> BLOCKFALLING AND CurrentRow = Rows THEN
         'A column is full: start over with an empty board
         ERASE Board
-        DrawBoard
         EXIT SUB
     END IF
-    EraseFallingBlock Speed
-    DrawFallingBlock
     UpdateScreen
 END SUB
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks that the game still plays exactly like an earlier version.
 
-Usage: tools/compare.py path/to/qb64pe [--ref v1.1] [--seeds 12] [--frames 4500]
+Usage: tools/compare.py path/to/qb64pe [--ref commit] [--seeds 12] [--frames 4500]
 
 Builds both versions as console programs with the clock, keyboard, sounds and random
 numbers replaced by predictable ones, plays the same games in both, and compares score,
@@ -15,25 +15,37 @@ import argparse, hashlib, os, pickle, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-OLD_MENU = "        'Use the game engine while the menu is displayed, except while InGame:\n"
-# Intended differences from 1.1, applied to its source so that the rest can be compared
-FIXES_1_1 = [
-    # A key pressed on the frame a block lands no longer moves it
-    ("        IF NOT DemoMode AND Increment < BlockHeight THEN\n", "        IF BlockPut AND NOT DemoMode THEN EXIT DO\n        IF NOT DemoMode AND Increment < BlockHeight THEN\n"),
-    # "Go back" in the skills menu no longer starts a game just to end it
-    ("            ERASE Board\n            Score = 0\n", "            IF GameEnded THEN GameEnded = False: _CONTINUE\n            ERASE Board\n            Score = 0\n"),
-    # In Fill mode, the flashing starts with the same color on every merge of a chain
-    ("                    FOR Merge = 0 TO MergeSteps", "                    WatchOutColor = False\n                    FOR Merge = 0 TO MergeSteps"),
-    # The intro's falling block is on the board while it merges, as in the game
-    ("    Board(4, 3).State = False\n", ""),
-    # The danger warning and the changing colors follow the clock instead of using timers
-    ("DIM SHARED AlertTimer AS LONG", "DIM SHARED DangerStart AS DOUBLE, AlertTimer AS LONG"),
-    ("            TIMER(AlertTimer) ON\n", "            DangerStart = TIMER\n"),
-    ("    IF FadeLevel > 100 THEN FadeLevel = 0\n    FadeLevel = FadeLevel + 1\n", "    FadeLevel = INT((TIMER - DangerStart) * 200) MOD 101 + 1\n"),
-    ("    IF NOT DemoMode THEN ShowScore\n", "    IF NOT DemoMode THEN ShowScore\n    IF InDanger THEN ShowAlert\n"),
-    ("DIM ChooseColorTimer AS LONG", "DIM PaletteStart AS DOUBLE, ChooseColorTimer AS LONG"),
-    ("        TIMER(ChooseColorTimer) ON\n", "        PaletteStart = TIMER\n"),
-    (OLD_MENU, "        IF NOT InGame THEN IF TIMER - PaletteStart >= 3.5 THEN SelectGlobalShade: PaletteStart = TIMER\n" + OLD_MENU),
+# The version to compare with. 17f0338 plays exactly like 1.1, but for the differences listed
+# in this file at that commit.
+REFERENCE = "17f0338"
+
+# Intended differences from it, applied to its source so that the rest can be compared
+FIXES = [
+    # The whole screen is drawn in every frame, so nothing is left over from earlier ones:
+    # the board is clear when a menu opens, and its blocks change color together
+    ("        ERASE Board\n        BlockPut = True\n", "        ERASE Board\n        DrawBoard\n        BlockPut = True\n"),
+    ("        EXIT SUB\n    END IF\n    EraseFallingBlock Speed\n", "        EXIT SUB\n    END IF\n    DrawBoard\n"),
+    ("    IF DemoMode THEN EXIT SUB\n    PlaySound Whistle\n", "    IF DemoMode THEN DrawBoard: DrawFallingBlock: EXIT SUB\n    PlaySound Whistle\n"),
+    # the bar at the top stays whole when a block passes, after a pause and after a line
+    ("DIM SHARED PrevY AS LONG", "DIM SHARED BarFrames AS LONG, PrevY AS LONG"),
+    ("    Speed = Modes(GameMode).Speed\n", "    Speed = Modes(GameMode).Speed\n    BarFrames = 0\n"),
+    ("        IF Opacity < 255 THEN\n            Opacity = Opacity + 1\n            DrawNextShade Opacity\n        END IF\n", "        BarFrames = BarFrames + 1\n        DrawNextShade 0\n"),
+    ("    LINE (0, 0)-(599, 15), _RGBA32(Shades(NextShade).R, Shades(NextShade).G, Shades(NextShade).B, Opacity), BF\n", "    DrawBackground 0, 0, 599, 15\n    LINE (0, 0)-(599, 15), _RGBA32(Shades(NextShade).R, Shades(NextShade).G, Shades(NextShade).B, INT(255 * (1 - EXP(-BarFrames * BarFrames / 510)))), BF\n"),
+    ("        RemoveLine Row\n        DrawBoard\n", "        RemoveLine Row\n        DrawBoard\n        IF BarFrames THEN DrawNextShade 0\n"),
+    # a merged block has exactly the color of its shade
+    ("        MergeDown\n", "        MergeDown\n        DrawBlock CurrentColumn, Y, CurrentShade\n"),
+    # and the colors on the way there are rounded once, instead of at each step
+    ("_RGB32(R, G, B), BF\n        IF Modes", "_RGB32(TestMix&(R, Shades(CurrentShade).R, Shades(CurrentShade + 1).R, i), TestMix&(G, Shades(CurrentShade).G, Shades(CurrentShade + 1).G, i), TestMix&(B, Shades(CurrentShade).B, Shades(CurrentShade + 1).B, i)), BF\n        IF Modes"),
+    ("SUB AnimateLine (", """FUNCTION TestMix& (Was AS SINGLE, A AS LONG, B AS LONG, i AS LONG)
+    DIM Mixed AS LONG
+    Mixed = INT(A + (B - A) * ((i + 1) / 32) + .5)
+    IF ABS(Mixed - Was) > 1 THEN PRINT #99, "The color is too different"
+    TestMix& = Mixed
+END FUNCTION
+
+SUB AnimateLine ("""),
+    # and the end screen shows the last block where it landed
+    ("            GameOver = True\n            EXIT SUB\n", "            GameOver = True\n            DrawBoard\n            DrawNextShade 0\n            EXIT SUB\n"),
 ]
 
 TRACE = r'''
@@ -67,6 +79,7 @@ SUB TraceFrame
         'Real rows are hard to complete: make one out of whatever is at the bottom
         IF Board(1, 1).State AND Board(1, 2).State AND Board(1, 3).State AND Board(1, 4).State THEN
             FOR c = 1 TO 4: Board(1, c).Shade = 5: NEXT
+            @REDRAW
         END IF
     END IF
     IF InGame AND NOT InMenu THEN
@@ -155,7 +168,7 @@ def testable(text):
         'OPEN "trace.txt" FOR OUTPUT AS #99\nTestRnd = VAL(COMMAND$(1)) * 7919', text)
     text = swap(r"(?m)^\s*(SCREEN MainScreen|_TITLE .*)$", "", text, 2)
     text = swap(r"RANDOMIZE TIMER", "RANDOMIZE VAL(COMMAND$(1))", text)
-    text = re.sub(r"ON TIMER\(.*", "", text) # only in 1.1
+    text = re.sub(r"ON TIMER\(.*", "", text)
     text = re.sub(r"\bTIMER\(\w+\) (ON|OFF|FREE)", "TestClock = TestClock", text)
     text = re.sub(r"\bTIMER\(\.001\)", "TestClock", text)
     text = re.sub(r"(?<![\w.])TIMER\b(?!\()", "TestClock", text)
@@ -169,22 +182,21 @@ def testable(text):
     for a, b in (("PLAYCOPY", "Play"), ("VOL", "Vol"), ("LOOP", "Loop"), ("STOP", "Stop")):
         text = swap(r"\b_SND" + a + r"\b", "Test" + b, text)
     text = re.sub(r"\b_(ICON \w+|SCREENMOVE _MIDDLE)", "TestClock = TestClock", text)
-    return text + TRACE
+    return text + TRACE.replace("@REDRAW", "DrawBoard: IF BarFrames THEN DrawNextShade 0" if "SUB DrawBoard" in text else "")
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("qb64pe"); ap.add_argument("--ref", default="v1.1"); ap.add_argument("--seeds", type=int, default=12)
+    ap.add_argument("qb64pe"); ap.add_argument("--ref", default=REFERENCE); ap.add_argument("--seeds", type=int, default=12)
     ap.add_argument("--frames", type=int, default=4500); ap.add_argument("--no-fixes", action="store_true"); ap.add_argument("--keep", action="store_true", help="keep the test programs"); ap.add_argument("--fresh", action="store_true")
     a = ap.parse_args()
     qb = os.path.abspath(os.path.expanduser(a.qb64pe))
     git = lambda name: subprocess.run(["git", "show", f"{a.ref}^{{commit}}:{name}"], cwd=ROOT, check=True, capture_output=True).stdout.decode("latin1")
-    if a.ref == "v1.1": git = lambda name: subprocess.run(["git", "show", f"refs/tags/v1.1:{name}"], cwd=ROOT, check=True, capture_output=True).stdout.decode("latin1")
     here = lambda name: open(os.path.join(ROOT, name), encoding="latin1").read()
     with tempfile.TemporaryDirectory(delete=not a.keep) as work:
         old = expand(git, "shades.bas")
-        if a.ref == "v1.1" and not a.no_fixes:
-            for before, new in FIXES_1_1:
-                if before not in old: sys.exit("compare.py: a 1.1 fix no longer applies")
+        if a.ref == REFERENCE and not a.no_fixes:
+            for before, new in FIXES:
+                if old.count(before) != 1: sys.exit("compare.py: a fix no longer applies: " + before)
                 old = old.replace(before, new, 1)
         def build(which):
             name, text = which

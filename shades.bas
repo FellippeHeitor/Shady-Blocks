@@ -47,7 +47,6 @@ PlayIntro
 NextShade = RandomInt&(3)
 
 _DEST GameScreen
-DrawBoard
 UpdateScreen
 
 RANDOMIZE TIMER

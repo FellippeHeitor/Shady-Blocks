@@ -14,6 +14,10 @@ CONST INTROMODE = 0, ZENMODE = 1, NORMALMODE = 2, FLASHMODE = 3, FILLMODE = 4
 'What StepBlock tells about the falling block
 CONST BLOCKFALLING = 0, BLOCKLANDED = 1, BLOCKTOPPEDOUT = 2
 
+'What is moving besides the falling block
+CONST NOANIMATION = 0, SPAWNING = 1, MERGING = 2, CLEARING = 3
+CONST SpawnSteps = 15, MergeSteps = 32, LineSteps = 32
+
 'Songs: elements of Songs()
 CONST ZENSONG = 1, NORMALSONG = 2, FLASHSONG = 3, DANGERSONG = 4
 CONST MENUVOLUME = .2, GAMEVOLUME = .3, DANGERVOLUME = .8
@@ -79,7 +83,8 @@ DIM SHARED GameScreen AS LONG 'board and blocks
 DIM SHARED OverlayGraphics AS LONG 'menus and warnings, drawn over the board
 DIM SHARED InfoScreen AS LONG 'score
 DIM SHARED MenuTip AS LONG
-DIM SHARED PrevY AS LONG 'where the falling block was last drawn
+DIM SHARED Animation AS LONG, AnimationStep AS LONG, AnimationRow AS LONG 'the row is for CLEARING
+DIM SHARED BarFrames AS LONG 'frames since the bar at the top started showing the next shade
 DIM SHARED PreviousScore AS LONG 'the score last drawn
 DIM SHARED DangerStart AS DOUBLE 'when the warning started, from Seconds#
 

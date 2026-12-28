@@ -32,6 +32,7 @@ END SUB
 SUB UpdateScreen
     IF DemoMode = False THEN DrawScore
     IF InDanger THEN DrawAlert
+    DrawGame
 
     _PUTIMAGE , GameScreen, MainScreen
     IF InMenu OR InDanger OR InWatchOut THEN
@@ -81,108 +82,108 @@ SUB DrawBlock (Column AS LONG, ThisY AS LONG, ThisShade AS LONG)
     LINE (ColumnX&(Column), ThisY)-STEP(BlockWidth, BlockHeight), Shade&(ThisShade), BF
 END SUB
 
-SUB EraseBlock (Column AS LONG, ThisY AS LONG)
-    DrawBackground ColumnX&(Column), ThisY, ColumnX&(Column) + BlockWidth, ThisY + BlockHeight
-END SUB
+SUB DrawGame
+    'Draws the whole game screen from the state of the game
+    DIM Row AS LONG, Column AS LONG, PreviousDest AS LONG
 
-SUB DrawBoard
-    DIM Row AS LONG, Column AS LONG
-
-    IF BgImage < -1 THEN _PUTIMAGE , BgImage, GameScreen ELSE CLS , BackgroundColor
+    PreviousDest = _DEST
+    _DEST GameScreen
+    DrawBackground 0, 0, 599, 799
     FOR Row = 1 TO Rows
-        FOR Column = Columns TO 1 STEP -1
-            IF Board(Row, Column).State THEN DrawBlock Column, RowY&(Row), Board(Row, Column).Shade
+        FOR Column = 1 TO Columns
+            IF Board(Row, Column).State <> 0 AND IsMerging&(Row, Column) = 0 THEN DrawBlock Column, RowY&(Row), Board(Row, Column).Shade
         NEXT Column
     NEXT Row
+
+    IF Animation = SPAWNING THEN
+        DrawNewBlockBar
+    ELSE
+        IF BarFrames > 0 THEN DrawNextShade
+        IF BlockPut = 0 THEN DrawBlock CurrentColumn, Y, CurrentShade
+    END IF
+    IF Animation = MERGING THEN DrawMerge
+    IF Animation = CLEARING THEN DrawBackground 0, RowY&(AnimationRow) + BlockHeight \ 2 - AnimationStep, 599, RowY&(AnimationRow) + BlockHeight \ 2 + AnimationStep
+    _DEST PreviousDest
 END SUB
 
-SUB EraseFallingBlock (Distance AS LONG)
-    'Only what the block uncovers by falling this far from where it was last drawn
-    DrawBackground ColumnX&(CurrentColumn), PrevY, ColumnX&(CurrentColumn) + BlockWidth, PrevY + Distance
-END SUB
+FUNCTION IsMerging& (Row AS LONG, Column AS LONG)
+    'True for the two blocks that DrawMerge draws
+    IsMerging& = False
+    IF Animation = MERGING AND Column = CurrentColumn AND (Row = CurrentRow OR Row = CurrentRow - 1) THEN IsMerging& = True
+END FUNCTION
 
-SUB DrawFallingBlock
-    DrawBlock CurrentColumn, Y, CurrentShade
-    PrevY = Y
-END SUB
-
-SUB DrawNextShade (Opacity AS LONG)
+SUB DrawNextShade
     'The bar at the top slowly takes the color of the next block
+    DIM Opacity AS LONG
+
+    Opacity = INT(255 * (1 - EXP(-BarFrames * BarFrames / 510)))
     LINE (0, 0)-(599, 15), _RGBA32(Shades(NextShade).R, Shades(NextShade).G, Shades(NextShade).B, Opacity), BF
+END SUB
+
+SUB DrawNewBlockBar
+    'The bar at the top shrinks to where the new block will fall
+    DIM LeftStep AS LONG, RightStep AS LONG
+
+    LeftStep = (CurrentColumn - 1) * BlockWidth / SpawnSteps
+    RightStep = (599 - CurrentColumn * BlockWidth) / SpawnSteps
+    LINE (LeftStep * (AnimationStep - 1), 0)-(599 - RightStep * (AnimationStep - 1), 15), Shade&(CurrentShade), BF
+END SUB
+
+SUB DrawMerge
+    'The block that landed sinks into the one below while both get darker
+    DIM Done AS SINGLE, Height AS LONG, Bottom AS LONG
+    DIM R AS LONG, G AS LONG, B AS LONG
+
+    Done = (AnimationStep + 1) / MergeSteps
+    R = INT(Shades(CurrentShade).R + (Shades(CurrentShade + 1).R - Shades(CurrentShade).R) * Done + .5)
+    G = INT(Shades(CurrentShade).G + (Shades(CurrentShade + 1).G - Shades(CurrentShade).G) * Done + .5)
+    B = INT(Shades(CurrentShade).B + (Shades(CurrentShade + 1).B - Shades(CurrentShade).B) * Done + .5)
+    Height = BlockHeight * 2 - (AnimationStep + 1) * (BlockHeight \ MergeSteps)
+    Bottom = RowY&(CurrentRow) + BlockHeight * 2 + 1
+    LINE (ColumnX&(CurrentColumn), Bottom - Height - 2)-(ColumnX&(CurrentColumn) + BlockWidth, Bottom), _RGB32(R, G, B), BF
 END SUB
 
 'Animations -------------------------------------------------------------
 
 SUB AnimateNewBlock
-    'The bar at the top shrinks to where the new block will fall. A key skips it.
-    CONST Steps = 15
-    DIM i AS LONG, k AS STRING
-    DIM LineStart AS LONG, LineEnd AS LONG, LeftStep AS LONG, RightStep AS LONG
+    'A key skips it
+    DIM k AS STRING
 
-    LineStart = 0
-    LineEnd = 599
-    LeftStep = (CurrentColumn - 1) * BlockWidth / Steps
-    RightStep = (LineEnd - CurrentColumn * BlockWidth) / Steps
-
-    FOR i = 1 TO Steps
+    BarFrames = 0
+    Animation = SPAWNING
+    FOR AnimationStep = 1 TO SpawnSteps
         _LIMIT 120
-        DrawBackground 0, 0, 599, 15
-        LINE (LineStart, 0)-(LineEnd, 15), Shade&(CurrentShade), BF
-        LineStart = LineStart + LeftStep
-        LineEnd = LineEnd - RightStep
         k = INKEY$
         IF k <> "" THEN
             PendingKey = k
             EXIT FOR
         END IF
         UpdateScreen
-    NEXT i
-    DrawBackground 0, 0, 599, 15
+    NEXT AnimationStep
+    Animation = NOANIMATION
 END SUB
 
 SUB AnimateMerge
-    'The block that landed sinks into the one below while both get darker
-    CONST Steps = 32
-    DIM i AS LONG, x AS LONG, Top AS LONG, Height AS LONG
-    DIM R AS SINGLE, G AS SINGLE, B AS SINGLE
-    DIM RStep AS SINGLE, GStep AS SINGLE, BStep AS SINGLE
-
-    R = Shades(CurrentShade).R
-    G = Shades(CurrentShade).G
-    B = Shades(CurrentShade).B
-    RStep = (R - Shades(CurrentShade + 1).R) / Steps
-    GStep = (G - Shades(CurrentShade + 1).G) / Steps
-    BStep = (B - Shades(CurrentShade + 1).B) / Steps
-
-    x = ColumnX&(CurrentColumn)
-    Top = RowY&(CurrentRow)
-    Height = BlockHeight * 2
-
-    FOR i = 0 TO Steps
+    Animation = MERGING
+    FOR AnimationStep = 0 TO MergeSteps
         _LIMIT Modes(GameMode).MergeRate
-        R = R - RStep
-        G = G - GStep
-        B = B - BStep
-        Height = Height - BlockHeight / Steps
-        DrawBackground x, Top, x + BlockWidth, Top + BlockHeight * 2 + 1
-        LINE (x, Top + BlockHeight * 2 - Height - 1)-STEP(BlockWidth, Height + 2), _RGB32(R, G, B), BF
-        IF Modes(GameMode).AvoidMerges THEN DrawScolding "WATCH OUT!", i
+        IF Modes(GameMode).AvoidMerges THEN DrawScolding "WATCH OUT!", AnimationStep
         UpdateScreen
-    NEXT i
+    NEXT AnimationStep
+    Animation = NOANIMATION
     InWatchOut = False
 END SUB
 
 SUB AnimateLine (Row AS LONG)
     'The background opens up from the middle of the line
-    DIM i AS LONG, Middle AS LONG
-
-    Middle = RowY&(Row) + BlockHeight \ 2
-    FOR i = 1 TO BlockHeight \ 2
+    Animation = CLEARING
+    AnimationRow = Row
+    FOR AnimationStep = 1 TO LineSteps
         _LIMIT 60
-        DrawBackground 0, Middle - i, 599, Middle + i
-        IF Modes(GameMode).AvoidMerges THEN DrawScolding "ARE YOU CRAZY?!", i - 1
+        IF Modes(GameMode).AvoidMerges THEN DrawScolding "ARE YOU CRAZY?!", AnimationStep - 1
         UpdateScreen
-    NEXT i
+    NEXT AnimationStep
+    Animation = NOANIMATION
     InWatchOut = False
 END SUB
 
