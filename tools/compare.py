@@ -7,11 +7,15 @@ Builds both versions as console programs with the clock, keyboard, sounds and ra
 numbers replaced by predictable ones, plays the same games in both, and compares score,
 board, sounds and picture frame by frame, and the saved file at the end. The mouse is
 left out.
+
+The earlier version's games are kept in the temporary folder and used again while nothing
+that affects them has changed. --fresh plays them again.
 """
-import argparse, os, re, shutil, subprocess, sys, tempfile
+import argparse, hashlib, os, pickle, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+OLD_MENU = "        'Use the game engine while the menu is displayed, except while InGame:\n"
 # Intended differences from 1.1, applied to its source so that the rest can be compared
 FIXES_1_1 = [
     # A key pressed on the frame a block lands no longer moves it
@@ -22,6 +26,14 @@ FIXES_1_1 = [
     ("                    FOR Merge = 0 TO MergeSteps", "                    WatchOutColor = False\n                    FOR Merge = 0 TO MergeSteps"),
     # The intro's falling block is on the board while it merges, as in the game
     ("    Board(4, 3).State = False\n", ""),
+    # The danger warning and the changing colors follow the clock instead of using timers
+    ("DIM SHARED AlertTimer AS LONG", "DIM SHARED DangerStart AS DOUBLE, AlertTimer AS LONG"),
+    ("            TIMER(AlertTimer) ON\n", "            DangerStart = TIMER\n"),
+    ("    IF FadeLevel > 100 THEN FadeLevel = 0\n    FadeLevel = FadeLevel + 1\n", "    FadeLevel = INT((TIMER - DangerStart) * 200) MOD 101 + 1\n"),
+    ("    IF NOT DemoMode THEN ShowScore\n", "    IF NOT DemoMode THEN ShowScore\n    IF InDanger THEN ShowAlert\n"),
+    ("DIM ChooseColorTimer AS LONG", "DIM PaletteStart AS DOUBLE, ChooseColorTimer AS LONG"),
+    ("        TIMER(ChooseColorTimer) ON\n", "        PaletteStart = TIMER\n"),
+    (OLD_MENU, "        IF NOT InGame THEN IF TIMER - PaletteStart >= 3.5 THEN SelectGlobalShade: PaletteStart = TIMER\n" + OLD_MENU),
 ]
 
 TRACE = r'''
@@ -84,8 +96,6 @@ SUB TraceFrame
             CASE 50 TO 109: TestKey = CHR$(13)
         END SELECT
     END IF
-    IF InDanger THEN ShowAlert
-    IF InMenu AND NOT InGame AND TestFrame MOD 90 = 0 THEN @PALETTE
 END SUB
 
 FUNCTION TestTop& (Col AS LONG)
@@ -145,9 +155,10 @@ def testable(text):
         'OPEN "trace.txt" FOR OUTPUT AS #99\nTestRnd = VAL(COMMAND$(1)) * 7919', text)
     text = swap(r"(?m)^\s*(SCREEN MainScreen|_TITLE .*)$", "", text, 2)
     text = swap(r"RANDOMIZE TIMER", "RANDOMIZE VAL(COMMAND$(1))", text)
-    text = swap(r"ON TIMER\(.*", "", text)
-    text = swap(r"\bTIMER\(\w+\) (ON|OFF|FREE)", "TestClock = TestClock", text)
-    text = swap(r"(?<![\w.])TIMER\b(?!\()", "TestClock", text)
+    text = re.sub(r"ON TIMER\(.*", "", text) # only in 1.1
+    text = re.sub(r"\bTIMER\(\w+\) (ON|OFF|FREE)", "TestClock = TestClock", text)
+    text = re.sub(r"\bTIMER\(\.001\)", "TestClock", text)
+    text = re.sub(r"(?<![\w.])TIMER\b(?!\()", "TestClock", text)
     text = swap(r"\b_(LIMIT|DELAY) [\w.()]+", "TestClock = TestClock", text)
     text = swap(r"(?m)\b_DISPLAY\b", "TraceFrame", text)
     text = swap(r"INKEY\$", "TestInkey$", text)
@@ -158,12 +169,12 @@ def testable(text):
     for a, b in (("PLAYCOPY", "Play"), ("VOL", "Vol"), ("LOOP", "Loop"), ("STOP", "Stop")):
         text = swap(r"\b_SND" + a + r"\b", "Test" + b, text)
     text = re.sub(r"\b_(ICON \w+|SCREENMOVE _MIDDLE)", "TestClock = TestClock", text)
-    return text + TRACE.replace("@PALETTE", "NextPalette" if "SUB NextPalette" in text else "SelectGlobalShade")
+    return text + TRACE
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("qb64pe"); ap.add_argument("--ref", default="v1.1"); ap.add_argument("--seeds", type=int, default=12)
-    ap.add_argument("--frames", type=int, default=4500); ap.add_argument("--no-fixes", action="store_true"); ap.add_argument("--keep", action="store_true", help="keep the test programs")
+    ap.add_argument("--frames", type=int, default=4500); ap.add_argument("--no-fixes", action="store_true"); ap.add_argument("--keep", action="store_true", help="keep the test programs"); ap.add_argument("--fresh", action="store_true")
     a = ap.parse_args()
     qb = os.path.abspath(os.path.expanduser(a.qb64pe))
     git = lambda name: subprocess.run(["git", "show", f"{a.ref}^{{commit}}:{name}"], cwd=ROOT, check=True, capture_output=True).stdout.decode("latin1")
@@ -181,7 +192,12 @@ def main():
             open(source, "w", encoding="latin1").write(testable(text))
             r = subprocess.run([qb, "-q", "-x", source, "-o", os.path.join(work, name)], cwd=os.path.dirname(qb), capture_output=True, text=True)
             if not os.path.exists(os.path.join(work, name)): sys.exit(name + " doesn't compile:\n" + r.stdout + r.stderr)
-        with ThreadPoolExecutor(2) as pool: list(pool.map(build, [("old", old), ("new", expand(here, "shades.bas"))]))
+        key = hashlib.sha256(testable(old).encode("latin1") + str(a.frames).encode())
+        for f in [qb] + [os.path.join(ROOT, "assets", f) for f in sorted(os.listdir(os.path.join(ROOT, "assets")))]: key.update(open(f, "rb").read())
+        kept = os.path.join(tempfile.gettempdir(), f"cloned-shades-compare-{os.getuid()}-{key.hexdigest()[:24]}.pickle")
+        runs = {} if a.fresh or not os.path.exists(kept) else pickle.load(open(kept, "rb"))
+        jobs = [(n, s) for s in range(1, a.seeds + 1) for n in ("old", "new") if (n, s) not in runs]
+        with ThreadPoolExecutor(2) as pool: list(pool.map(build, [p for p in (("old", old), ("new", expand(here, "shades.bas"))) if any(n == p[0] for n, _ in jobs)]))
 
         def play(job):
             name, seed = job
@@ -191,8 +207,9 @@ def main():
             r = subprocess.run([os.path.join(folder, "game"), str(seed), str(a.frames)], cwd=folder, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
             saved = os.path.join(folder, "shades.dat")
             return open(os.path.join(folder, "trace.txt")).read().splitlines(), open(saved, "rb").read() if os.path.exists(saved) else b"", r.stdout + r.stderr
-        jobs = [(n, s) for s in range(1, a.seeds + 1) for n in ("old", "new")]
-        with ThreadPoolExecutor(max(2, (os.cpu_count() or 4) // 2)) as pool: runs = dict(zip(jobs, pool.map(play, jobs)))
+        with ThreadPoolExecutor(max(2, (os.cpu_count() or 4) // 2)) as pool: runs.update(zip(jobs, pool.map(play, jobs)))
+        good = {k: v for k, v in runs.items() if k[0] == "old" and v[0] and not v[2]}
+        pickle.dump(good, open(kept + str(os.getpid()), "wb")); os.replace(kept + str(os.getpid()), kept)
         bad = 0
         for s in range(1, a.seeds + 1):
             (t1, f1, e1), (t2, f2, e2) = runs["old", s], runs["new", s]

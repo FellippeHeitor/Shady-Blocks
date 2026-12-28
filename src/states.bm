@@ -210,7 +210,7 @@ SUB CheckDanger
             StopGameSongs
             InDanger = True
             PlayGameSong
-            TIMER(AlertTimer) ON
+            DangerStart = Seconds#
         END IF
     ELSEIF InDanger THEN
         StopGameSongs
@@ -221,7 +221,6 @@ END SUB
 
 SUB StopDanger
     'Turns off the visual warning
-    TIMER(AlertTimer) OFF
     InDanger = False
     FillOverlay _RGBA32(0, 0, 0, 0)
 END SUB
@@ -397,9 +396,9 @@ FUNCTION Menu& (FirstChoice AS LONG, MaxChoice AS LONG, Choices() AS STRING, Inf
     'and returns the one that the player chooses. ESC chooses the last one.
     'Info() is a line of text for each choice, and Tips() are images that show up when
     'a choice has been selected for a while. Tips are freed at the end.
-    CONST TipTime = 3
+    CONST TipTime = 3, PaletteTime = 3.5
     DIM Choice AS LONG, DrawnChoice AS LONG, Done AS LONG, i AS LONG, k AS STRING
-    DIM ColorTimer AS LONG, StartTime AS DOUBLE
+    DIM PaletteStart AS DOUBLE, StartTime AS DOUBLE
     DIM MouseItem AS LONG, MouseWasDown AS LONG, MouseX AS LONG, MouseY AS LONG
 
     DO WHILE _MOUSEINPUT: LOOP
@@ -412,24 +411,28 @@ FUNCTION Menu& (FirstChoice AS LONG, MaxChoice AS LONG, Choices() AS STRING, Inf
     Choice = FirstChoice
 
     IF InGame = False THEN
-        ColorTimer = _FREETIMER
-        ON TIMER(ColorTimer, 3.5) NextPalette
-        TIMER(ColorTimer) ON
+        PaletteStart = Seconds#
         ERASE Board
         BlockPut = True
     END IF
 
-    StartTime = TIMER
+    StartTime = Seconds#
     DO
         _LIMIT 30
-        IF InGame = False THEN DemoFrame
+        IF InGame = False THEN
+            IF Elapsed#(PaletteStart) >= PaletteTime THEN
+                NextPalette
+                PaletteStart = Seconds#
+            END IF
+            DemoFrame
+        END IF
 
         IF Choice <> DrawnChoice THEN
             DrawMenu Choice, MaxChoice, Choices(), Info()
             UpdateScreen
             DrawnChoice = Choice
         END IF
-        IF TIMER - StartTime >= TipTime AND Tips(Choice) < -1 THEN MenuTip = Tips(Choice)
+        IF Elapsed#(StartTime) >= TipTime AND Tips(Choice) < -1 THEN MenuTip = Tips(Choice)
 
         k = INKEY$
 
@@ -438,7 +441,7 @@ FUNCTION Menu& (FirstChoice AS LONG, MaxChoice AS LONG, Choices() AS STRING, Inf
             MouseItem = MenuItemAt&(_MOUSEY, MaxChoice, Choices())
             IF MouseItem > 0 AND MouseItem <> Choice AND (_MOUSEX <> MouseX OR _MOUSEY <> MouseY OR _MOUSEBUTTON(1) <> 0) THEN
                 Choice = MouseItem
-                StartTime = TIMER
+                StartTime = Seconds#
                 MenuTip = 0
             END IF
             MouseX = _MOUSEX
@@ -452,7 +455,7 @@ FUNCTION Menu& (FirstChoice AS LONG, MaxChoice AS LONG, Choices() AS STRING, Inf
                 DO
                     IF k = ArrowKey$("P") THEN Choice = Choice MOD MaxChoice + 1 ELSE Choice = (Choice + MaxChoice - 2) MOD MaxChoice + 1
                 LOOP WHILE RIGHT$(Choices(Choice), 1) = CHR$(0)
-                StartTime = TIMER
+                StartTime = Seconds#
                 MenuTip = 0
             CASE CHR$(13)
                 Done = True
@@ -462,7 +465,6 @@ FUNCTION Menu& (FirstChoice AS LONG, MaxChoice AS LONG, Choices() AS STRING, Inf
         END SELECT
     LOOP UNTIL Done
 
-    IF InGame = False THEN TIMER(ColorTimer) FREE
     InMenu = False
     DemoMode = False
     FillOverlay _RGBA32(255, 255, 255, 100)
@@ -495,3 +497,19 @@ SUB DemoFrame
     DrawFallingBlock
     UpdateScreen
 END SUB
+
+'Time --------------------------------------------------------------------
+
+FUNCTION Seconds#
+    'The clock, for Elapsed#
+    Seconds# = TIMER(.001)
+END FUNCTION
+
+FUNCTION Elapsed# (Since AS DOUBLE)
+    'Seconds since then. The clock goes back to 0 at midnight.
+    DIM Difference AS DOUBLE
+
+    Difference = Seconds# - Since
+    IF Difference < 0 THEN Difference = Difference + 86400
+    Elapsed# = Difference
+END FUNCTION

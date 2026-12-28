@@ -31,6 +31,7 @@ END SUB
 
 SUB UpdateScreen
     IF DemoMode = False THEN DrawScore
+    IF InDanger THEN DrawAlert
 
     _PUTIMAGE , GameScreen, MainScreen
     IF InMenu OR InDanger OR InWatchOut THEN
@@ -224,13 +225,12 @@ SUB DrawScolding (Message AS STRING, Frame AS LONG)
     IF Frame MOD 2 THEN DrawWarning Message, _RGB32(255, 255, 0) ELSE DrawWarning Message, _RGBA32(0, 0, 0, 100)
 END SUB
 
-SUB ShowAlert
-    'Called by AlertTimer while a pile is about to reach the top
-    STATIC FadeLevel AS LONG
+SUB DrawAlert
+    'While a pile is about to reach the top, the board fades to a color, twice a second
+    DIM FadeLevel AS LONG
 
     IF InMenu OR InWatchOut THEN EXIT SUB
-    IF FadeLevel > 100 THEN FadeLevel = 0
-    FadeLevel = FadeLevel + 1
+    FadeLevel = INT(Elapsed#(DangerStart) * 200) MOD 101 + 1
     IF Modes(GameMode).AvoidMerges THEN
         DrawWarning "BE EXTRA CAREFUL!", _RGBA32(0, 255, 0, FadeLevel)
     ELSE

@@ -46,10 +46,6 @@ PlayIntro
 
 NextShade = RandomInt&(3)
 
-AlertTimer = _FREETIMER
-ON TIMER(AlertTimer, .005) ShowAlert
-TIMER(AlertTimer) OFF
-
 _DEST GameScreen
 DrawBoard
 UpdateScreen

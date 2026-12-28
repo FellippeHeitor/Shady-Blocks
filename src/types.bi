@@ -81,7 +81,7 @@ DIM SHARED InfoScreen AS LONG 'score
 DIM SHARED MenuTip AS LONG
 DIM SHARED PrevY AS LONG 'where the falling block was last drawn
 DIM SHARED PreviousScore AS LONG 'the score last drawn
-DIM SHARED AlertTimer AS LONG
+DIM SHARED DangerStart AS DOUBLE 'when the warning started, from Seconds#
 
 'Sounds -----------------------------------------------------------------
 DIM SHARED DropSound(1 TO 3) AS LONG, SplashSound(1 TO 4) AS LONG
