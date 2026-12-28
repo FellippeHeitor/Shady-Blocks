@@ -302,7 +302,7 @@ DO
             IF NOT GameEnded THEN ShowGetReady 3
             IF Settings.MusicOn AND BgMusic(GameMode) THEN _SNDVOL BgMusic(GameMode), .3: _SNDLOOP BgMusic(GameMode)
 
-            InDanger = False
+            StopDanger
             InGame = True
             DO WHILE NOT GameOver AND NOT GameEnded
                 GenerateNewBlock
@@ -312,6 +312,7 @@ DO
                 CheckConnectedLines
             LOOP
             InGame = False
+            StopDanger
             IF BgMusic(GameMode) THEN _SNDSTOP BgMusic(GameMode)
             IF BgMusic(4) THEN _SNDSTOP BgMusic(4)
             IF GameOver THEN
@@ -343,12 +344,8 @@ DO
             ShowGetReady 3
             IF Settings.MusicOn AND BgMusic(ZENMODE) THEN _SNDVOL BgMusic(ZENMODE), .3: _SNDLOOP BgMusic(ZENMODE)
 
-            InDanger = False
+            StopDanger
             InGame = True
-            IF Settings.MusicOn AND BgMusic(ZENMODE) THEN
-                IF BgMusic(1) THEN _SNDSTOP BgMusic(1)
-                _SNDVOL BgMusic(ZENMODE), .3: _SNDLOOP BgMusic(ZENMODE)
-            END IF
             DO WHILE NOT GameOver AND NOT GameEnded
                 GenerateNewBlock
                 MoveBlock
@@ -357,6 +354,7 @@ DO
                 CheckConnectedLines
             LOOP
             InGame = False
+            StopDanger
             IF BgMusic(ZENMODE) THEN _SNDSTOP BgMusic(ZENMODE)
             IF BgMusic(4) THEN _SNDSTOP BgMusic(4)
             IF GameOver THEN
@@ -629,11 +627,7 @@ SUB MoveBlock
                     END IF
                 END IF
             CASE CHR$(27)
-                IF GameMode <> FILLMODE THEN
-                    IF BgMusic(GameMode) THEN _SNDSTOP BgMusic(GameMode)
-                ELSE
-                    IF BgMusic(ZENMODE) THEN _SNDSTOP BgMusic(ZENMODE)
-                END IF
+                IF GameMusic& THEN _SNDSTOP GameMusic&
                 IF BgMusic(4) THEN _SNDSTOP BgMusic(4)
                 REDIM Choices(1 TO 2) AS STRING
                 REDIM Info(1 TO 2) AS STRING
@@ -643,13 +637,8 @@ SUB MoveBlock
                 IF Menu(1, 2, Choices(), Info(), Tips(), 3) = 1 THEN
                     GameEnded = True
                 ELSE
-                    IF GameMode <> FILLMODE THEN
-                        IF Settings.MusicOn AND BgMusic(GameMode) AND NOT InDanger THEN _SNDLOOP BgMusic(GameMode)
-                        IF Settings.MusicOn AND BgMusic(4) AND InDanger THEN _SNDLOOP BgMusic(4)
-                    ELSE
-                        IF Settings.MusicOn AND BgMusic(ZENMODE) AND NOT InDanger THEN _SNDLOOP BgMusic(ZENMODE)
-                        IF Settings.MusicOn AND BgMusic(4) AND InDanger THEN _SNDLOOP BgMusic(4)
-                    END IF
+                    IF Settings.MusicOn AND GameMusic& <> 0 AND NOT InDanger THEN _SNDLOOP GameMusic&
+                    IF Settings.MusicOn AND BgMusic(4) <> 0 AND InDanger THEN _SNDLOOP BgMusic(4)
                 END IF
                 RedrawBoard
                 'CASE " "
@@ -975,34 +964,26 @@ SUB CheckDanger
     'which means we'll make him a little bit more nervous by
     'switching our soothing bg song to a fast paced circus
     'like melody.
+    'The alarm follows the Sound setting and the song follows the Music setting.
+    'The visual warning is always shown.
+    IF DemoMode THEN EXIT SUB
+
     IF Board(11, 1).State OR Board(11, 2).State OR Board(11, 3).State OR Board(11, 4).State THEN
-        IF Settings.SoundOn AND NOT InDanger AND NOT DemoMode THEN
-            IF Alarm THEN _SNDPLAYCOPY Alarm
+        IF NOT InDanger THEN
+            IF Settings.SoundOn AND Alarm THEN _SNDPLAYCOPY Alarm
             IF Settings.MusicOn THEN
-                IF GameMode <> FILLMODE THEN
-                    IF BgMusic(GameMode) THEN _SNDSTOP BgMusic(GameMode)
-                ELSE
-                    IF BgMusic(ZENMODE) THEN _SNDSTOP BgMusic(ZENMODE)
-                END IF
+                IF GameMusic& THEN _SNDSTOP GameMusic&
                 IF BgMusic(4) THEN _SNDLOOP BgMusic(4)
             END IF
             TIMER(AlertTimer) ON
         END IF
         InDanger = True
-    ELSE
-        IF Settings.MusicOn AND InDanger AND NOT DemoMode THEN
+    ELSEIF InDanger THEN
+        IF Settings.MusicOn THEN
             IF BgMusic(4) THEN _SNDSTOP BgMusic(4)
-            IF GameMode <> FILLMODE THEN
-                IF BgMusic(GameMode) THEN _SNDLOOP BgMusic(GameMode)
-            ELSE
-                IF BgMusic(ZENMODE) THEN _SNDLOOP BgMusic(ZENMODE)
-            END IF
-            TIMER(AlertTimer) OFF
-            _DEST OverlayGraphics
-            CLS , _RGBA32(0, 0, 0, 0)
-            _DEST GameScreen
+            IF GameMusic& THEN _SNDLOOP GameMusic&
         END IF
-        InDanger = False
+        StopDanger
     END IF
 END SUB
 
@@ -1182,7 +1163,7 @@ SUB ShowGetReady (CountDown AS _BYTE)
         IF i = 1 THEN i$ = "GO!" ELSE i$ = TRIM$(i)
         PrintShadow _WIDTH \ 2 - _PRINTWIDTH(i$) \ 2, _HEIGHT \ 2 - _FONTHEIGHT \ 2 + _FONTHEIGHT, i$, Shade&(5)
         UpdateScreen
-        iSnd = RandomInt(3): IF DropSound(iSnd) THEN _SNDPLAYCOPY DropSound(iSnd)
+        iSnd = RandomInt(3): IF DropSound(iSnd) AND Settings.SoundOn THEN _SNDPLAYCOPY DropSound(iSnd)
         _DELAY .5
     NEXT i
     _DEST PreviousDest
@@ -1317,11 +1298,6 @@ SUB ShowEndScreen
     DIM Message$(1 TO 10), k$, i AS LONG
     DIM MessageColor AS LONG
 
-    IF InDanger THEN
-        TIMER(AlertTimer) OFF
-        InDanger = False
-    END IF
-
     _DEST OverlayGraphics
     CLS , _RGBA32(255, 255, 255, 150)
 
@@ -1377,4 +1353,21 @@ FUNCTION RandomInt (Max AS LONG)
     'Returns a random whole number from 1 to Max. RND can be exactly 0, but never 1,
     'so _CEIL(RND * Max) would return 0 once in a while.
     RandomInt = INT(RND * Max) + 1
+END FUNCTION
+
+SUB StopDanger
+    'Turns off the visual warning
+    DIM PreviousDest AS LONG
+
+    TIMER(AlertTimer) OFF
+    InDanger = False
+    PreviousDest = _DEST
+    _DEST OverlayGraphics
+    CLS , _RGBA32(0, 0, 0, 0)
+    _DEST PreviousDest
+END SUB
+
+FUNCTION GameMusic&
+    'Returns the song for the current game mode. Fill mode shares Zen's.
+    IF GameMode = FILLMODE THEN GameMusic& = BgMusic(ZENMODE) ELSE GameMusic& = BgMusic(GameMode)
 END FUNCTION
