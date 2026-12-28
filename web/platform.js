@@ -63,6 +63,62 @@ const Platform = window.ShadesPlatform || (function () { // only once, even if t
         return play.apply(this, arguments).catch(error => { if (error.name !== "AbortError") throw error; });
     };
 
+    // QBJS makes a new audio player for every sound effect, and phones struggle as they pile
+    // up. Effects are decoded once and played from memory instead. Songs stay as they are.
+    const audio = new (window.AudioContext || window.webkitAudioContext)();
+    if (navigator.audioSession) navigator.audioSession.type = "playback"; // iPhone: as loud as the songs, silent switch or not
+    for (const type of ["touchend", "mouseup", "keydown"]) // sound is only allowed after one of these
+        addEventListener(type, () => { if (audio.state !== "running") audio.resume().catch(() => {}); }, true);
+    const effects = new Map(), volumes = new Map();
+    async function decode(name) {
+        const file = vfs.getNode(name, GX.vfsCwd());
+        const bytes = file && file.type === vfs.FILE ? new Uint8Array(file.data).slice().buffer : await (await fetch(name)).arrayBuffer();
+        return audio.decodeAudioData(bytes);
+    }
+    const openSound = QB.func__SndOpen, playCopy = QB.sub__SndPlayCopy, setVolume = QB.sub__SndVol;
+    QB.func__SndOpen = async function (name) {
+        const sound = await openSound.apply(QB, arguments);
+        if (!/Water_Prelude|Crowd_Hammer|Upbeat_Forever|quick/.test(name)) decode(name).then(effect => effects.set(sound, effect), e => console.warn(name + ": " + e.message));
+        return sound;
+    };
+    QB.sub__SndVol = function (sound, volume) { volumes.set(sound, volume); return setVolume.apply(QB, arguments); };
+    QB.sub__SndPlayCopy = function (sound) {
+        if (!effects.has(sound)) return playCopy.apply(QB, arguments);
+        const source = audio.createBufferSource(), gain = audio.createGain();
+        source.buffer = effects.get(sound);
+        gain.gain.value = volumes.has(sound) ? volumes.get(sound) : 1;
+        source.connect(gain).connect(audio.destination);
+        source.start();
+        Platform.effectsPlayed++;
+    };
+
+    // Wait for the screen instead of a timer, so that every frame is shown once
+    let shown = 0;
+    QB.sub__Limit = async function (rate) {
+        do { await new Promise(requestAnimationFrame); } while (performance.now() - shown < 1000 / rate - 5);
+        shown = performance.now();
+        meter(shown);
+    };
+
+    // Add &fps to the address to see how fast it goes: frames per second, the longest wait
+    // between two in the last second, and the longest since it started
+    let label = null, since = 0, frames = 0, before = 0, longest = 0, record = 0;
+    function meter(time) {
+        if (!/[?&]fps\b/.test(location.search)) return;
+        if (!label) {
+            label = document.body.appendChild(document.createElement("div"));
+            label.style.cssText = "position: fixed; left: 0; bottom: 0; z-index: 2000; padding: 8px; font: 16px monospace; background: #000; color: #fff; pointer-events: none;";
+            since = before = time;
+        }
+        frames++;
+        longest = Math.max(longest, time - before);
+        before = time;
+        if (time - since < 1000) return;
+        record = Math.max(record, longest);
+        label.textContent = `${Math.round(frames * 1000 / (time - since))} fps, longest ${Math.round(longest)} ms, record ${Math.round(record)} ms, ${Platform.effectsPlayed} sounds`;
+        since = time; frames = 0; longest = 0;
+    }
+
     // Holding a finger down is a move in the game: no menu, magnifier or text selection
     addEventListener("contextmenu", event => event.preventDefault());
     const style = document.createElement("style");
@@ -89,5 +145,5 @@ const Platform = window.ShadesPlatform || (function () { // only once, even if t
         fitScreen();
         await Promise.all(["16px dosvga", "8px dosvga8"].map(font => document.fonts.load(font).catch(() => {})));
     }
-    return window.ShadesPlatform = { start };
+    return window.ShadesPlatform = { start, effectsPlayed: 0 };
 })();

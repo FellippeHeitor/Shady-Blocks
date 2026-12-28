@@ -2,6 +2,7 @@
 
 ## 2.0 (unreleased)
 
+- New name: Shady Blocks.
 - The game also runs in the browser, on computers and phones, from the same source code.
 - New mouse and touch controls: press and slide sideways to move a block, or hold still to speed it up. They replace dragging.
 - A pause button in the top right corner, for playing without a keyboard.

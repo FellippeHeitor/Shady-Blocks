@@ -24,7 +24,7 @@ SUB SetupScreen
     BgImage = _LOADIMAGE("assets/bg.png", 32)
 
     SCREEN MainScreen
-    _TITLE "Cloned Shades"
+    _TITLE "Shady Blocks"
     IF ImageLoaded&(BgImage) THEN _PUTIMAGE , BgImage, MainScreen
 END SUB
 
@@ -265,7 +265,7 @@ SUB DrawInfo
     PreviousDest = _DEST
     IF State = LOADING THEN
         _DEST InfoScreen
-        PrintCentered _HEIGHT \ 2 - _FONTHEIGHT, "Cloned Shades", _RGB32(255, 255, 255)
+        PrintCentered _HEIGHT \ 2 - _FONTHEIGHT, "Shady Blocks", _RGB32(255, 255, 255)
         _FONT 8
         PrintCentered _HEIGHT \ 2, "loading...", _RGB32(255, 255, 255)
         _FONT 16

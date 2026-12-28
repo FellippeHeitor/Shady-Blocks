@@ -181,6 +181,7 @@ def testable(text):
         text = swap(r"\b_SND" + a + r"\b", "Test" + b, text)
     text = re.sub(r"\b_(ICON \w+|SCREENMOVE _MIDDLE)", "TestClock = TestClock", text)
     text = re.sub(r"(?m)^    DrawPauseButton$", "", text) # not in the earlier version
+    text = text.replace("Shady Blocks", "Cloned Shades") # the new name
     one_loop = "SUB Advance" in text # animations are counted in ticks of the clock
     trace = TRACE.replace("@STEP", "TestStep = TickTime#" if one_loop else "")
     return text + trace.replace("@PLAYING", "InGame AND State <> INMENU" if one_loop else "InGame AND NOT InMenu")

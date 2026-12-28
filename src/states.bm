@@ -8,7 +8,7 @@
 'then MERGING and CLEARING as many times as needed.
 
 SUB Advance
-    DIM Now AS DOUBLE
+    DIM Now AS DOUBLE, OldState AS LONG
     STATIC Before AS DOUBLE, Late AS DOUBLE, Started AS LONG
 
     Now = Seconds#
@@ -20,10 +20,14 @@ SUB Advance
     Late = Late + Elapsed#(Before)
     IF Late > .1 THEN Late = .1 'the window was in the background, or the computer busy
     Before = Now
-    'The margin is for rounding: a tick shouldn't wait for the next frame because of it
-    DO WHILE Late + .00001 >= TickTime# AND State <> QUITTING
+    'Frames never come exactly on time. A tick can run up to a quarter early, and the next
+    'one makes up for it: otherwise some frames would have no tick and others two, which
+    'looks like dropped frames. A new state starts counting afresh for the same reason.
+    DO WHILE Late >= TickTime# * .75 AND State <> QUITTING
+        OldState = State
         Late = Late - TickTime#
         Tick
+        IF State <> OldState THEN Late = 0
     LOOP
 END SUB
 
@@ -339,7 +343,7 @@ SUB FillMenu
 
     SELECT CASE CurrentMenu
         CASE MAINMENU
-            AddItem "Cloned Shades", False
+            AddItem "Shady Blocks", False
             AddItem " ", False
             AddItem "Classic Mode", True
             MenuInfo(3) = BestText$(BestOf&(ZENMODE, FLASHMODE))

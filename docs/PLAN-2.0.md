@@ -36,7 +36,9 @@ Starting values, to be tuned by playing: speed that rises every 10 lines or 60 b
 - Fill mode ends when a column reaches the top, with points for how full the board is, and no "YOU WIN!" (done: 10 points for each cell).
 - The trial's sound works on his phone: Safari, iOS 27.
 
-Still open: the new name and look. He will choose from suggestions.
+- The new name is Shady Blocks. It shows in the game; the app, the files and the repository still have the old one.
+
+Still open: the new look, and whether the phone keeps up now. He saw frames drop after some rows were stacked. It couldn't be reproduced, but effects no longer make new players and frames follow the screen. Add `&fps` to the link for a frame meter.
 
 ## Things that cost time
 

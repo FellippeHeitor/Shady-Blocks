@@ -109,9 +109,10 @@ async function desktop() {
         await p.until("State === " + S.FALLING); await p.inside("CurrentColumn = 1; 0");
         report(await p.until("State === " + S.ENDSCREEN, 8000), "the game ends when it reaches the top"); await wait(500); await p.shot("end");
         const best = await p.inside("Score"); await p.click(300, 400); report(await p.until("State === " + S.INMENU), "a click leaves the end screen");
-        const sounds = await played(p), names = await p.run("Object.keys(__heard)"), heard = n => names.some(a => a.startsWith(n));
-        for (const n of ["Water_Prelude", "Crowd_Hammer", "quick", "drop", "water2", "line", "alarm", "gameover"]) if (!heard(n)) report(false, n + " was played");
-        report(sounds.every(a => !a.error), "songs and sounds play", sounds.length + " played");
+        const sounds = await played(p), names = await p.run("Object.keys(__heard)"), effects = await p.run("Platform.effectsPlayed"), heard = n => names.some(a => a.startsWith(n));
+        for (const n of ["Water_Prelude", "Crowd_Hammer", "quick"]) if (!heard(n)) report(false, n + " was played");
+        report(sounds.every(a => !a.error), "songs play", names.join(" "));
+        report(effects > 10 && sounds.length < 12, "effects play from memory, without new players", `${effects} effects, ${sounds.length} players`);
         await p.open(); await p.click(300, 400); await p.until("State === " + S.INMENU, 9000);
         report(best > 0 && await p.inside("Settings.HighscoreNORMAL") === best && await p.inside("Settings.ColorMode") === 1, "score and settings survive a reload", best);
         report(!p.errors.length, "no page errors on the desktop", p.errors.length ? p.errors.join(" | ").slice(0, 500) : undefined);
@@ -162,6 +163,8 @@ async function phone(alone) {
         await tap(195, 400); await p.until("State === 1"); await p.inside("sub_StartGame(1); 0"); await p.until("State === 4");
         // How fast it goes is measured alone, once the desktop checks are over
         await alone;
+        await start(1); // with a high board, which is when there is most to draw
+        await p.inside("for (let r = 1; r <= 9; r++) for (let c = 1; c <= 4; c++) { const b = QB.arrayValue(Board, [r, c]).value; b.State = -1; b.Shade = (r + c) % 2 + 4; } 0");
         for (const rate of [1, 4, 6]) {
             await p.send("Emulation.setCPUThrottlingRate", { rate }); await wait(200);
             const fps = await p.run("new Promise(r => { let n = 0; const o = QB.sub__Display; QB.sub__Display = function () { n++; return o.apply(QB, arguments); }; setTimeout(() => { QB.sub__Display = o; r(n / 2); }, 2000); })");
