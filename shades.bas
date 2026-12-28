@@ -16,7 +16,9 @@
 '
 'See CHANGELOG.md for the history of changes.
 '
+OPTION _EXPLICIT
 $EXEICON:'./assets/shades.ico'
+
 'Game constants -------------------------------------------------------
 'General Use:
 CONST False = 0
@@ -83,7 +85,7 @@ DIM SHARED Board(1 TO 12, 1 TO 4) AS BoardType
 DIM SHARED Shades(1 TO 5) AS ColorRGB, FadeStep AS LONG
 DIM SHARED BlockPos(1 TO 4) AS LONG
 DIM SHARED BlockRows(1 TO 12) AS LONG, BgImage AS LONG
-DIM SHARED i AS LONG, Increment AS LONG
+DIM SHARED Increment AS LONG
 DIM SHARED CurrentRow AS LONG, CurrentColumn AS LONG
 DIM SHARED BlockPut AS _BIT, Y AS LONG, PrevY AS LONG
 DIM SHARED CurrentShade AS LONG, NextShade AS LONG
@@ -92,7 +94,7 @@ DIM SHARED GameOver AS _BIT, GameEnded AS _BIT
 DIM SHARED PreviousScore AS LONG, Score AS LONG
 DIM SHARED GlobalShade AS LONG, DemoMode AS _BIT
 DIM SHARED AlertTimer AS LONG, TotalMerges AS LONG
-DIM SHARED TotalLines AS LONG, Setting AS LONG
+DIM SHARED TotalLines AS LONG
 DIM SHARED InGame AS _BYTE, InitialIncrement AS LONG
 DIM SHARED GameMode AS _BYTE, InWatchOut AS _BIT
 
@@ -115,7 +117,8 @@ DIM SHARED ShockSound AS LONG
 DIM SHARED InMenu AS _BIT, QuitGame AS _BIT
 DIM SHARED Settings AS SettingsFile
 DIM SHARED BackgroundColor AS LONG
-DIM SettingChoice AS LONG
+DIM i AS LONG, Choice AS LONG, SettingChoice AS LONG
+DIM HighestOfHighest AS LONG
 
 'Screen initialization: ------------------------------------------------
 'Default window size is 600x800. If the desktop resolution is smaller
@@ -405,7 +408,7 @@ DO
                         SelectGlobalShade
                     CASE RESETHIGHSCORES
                         REDIM Choices(1 TO 2) AS STRING
-                        REDIM Info(1 TO 2)
+                        REDIM Info(1 TO 2) AS STRING
                         REDIM Tips(1 TO 2) AS LONG
                         Choices(1) = "Reset"
                         Choices(2) = "Cancel"
@@ -468,7 +471,7 @@ DATA 735,670,605,540,475,410,345,280,215,150,85,20
 'SUBs and FUNCTIONs ----------------------------------------------------
 
 SUB GenerateNewBlock
-    DIM LineSize AS LONG
+    DIM i AS LONG
     DIM LineStart AS LONG
     DIM LineEnd AS LONG
     DIM TargetLineStart AS LONG
@@ -494,7 +497,6 @@ SUB GenerateNewBlock
         _SNDPLAYCOPY Whistle
     END IF
 
-    LineSize = 600
     LineStart = 0
     LineEnd = 599
     TargetLineStart = (CurrentColumn * BlockWidth) - BlockWidth
@@ -517,7 +519,7 @@ END SUB
 SUB MoveBlock
     DIM MX AS LONG, MY AS LONG, MB AS LONG 'Mouse X, Y and Button
 
-    DIM k$
+    DIM k$, DropSoundI AS LONG
 
     FadeStep = 0
     Increment = InitialIncrement
@@ -655,8 +657,9 @@ SUB CheckMerge
     DIM YStep AS LONG, AnimationLimit AS LONG
     DIM WatchOutColor AS _BIT, PreviousDest AS LONG
     DIM DangerMessage$
-
-    Merged = False
+    DIM i AS LONG, Merge AS LONG, ShrinkingHeight AS LONG
+    DIM RStep AS SINGLE, GStep AS SINGLE, BStep AS SINGLE
+    DIM RToGo AS SINGLE, GToGo AS SINGLE, BToGo AS SINGLE
 
     AnimationLimit = 60 'Default for NORMALINCREMENT
     SELECT CASE InitialIncrement
@@ -671,7 +674,6 @@ SUB CheckMerge
                 IF GameMode = FILLMODE THEN Score = Score - 5 - CurrentShade * 2 ELSE Score = Score + CurrentShade * 2
                 IF Score < 0 THEN Score = 0
                 IF CurrentShade < 5 THEN
-                    Merged = True
                     TotalMerges = TotalMerges + 1
                     i = CurrentShade
                     RStep = (Shades(i).R - Shades(i + 1).R) / MergeSteps
@@ -744,13 +746,12 @@ SUB CheckConnectedLines
     'animation:
     DIM WatchOutColor AS _BIT, PreviousDest AS LONG
     DIM DangerMessage$
+    DIM i AS LONG, CurrentMatch AS LONG, MatchLineStart AS LONG, DropSoundI AS LONG
 
-    Matched = False
     DO
         CurrentMatch = CheckMatchingLine%
         IF CurrentMatch = 0 THEN EXIT DO
 
-        Matched = True
         IF GameMode = FILLMODE THEN Score = Score - 40 ELSE Score = Score + 40
         IF Score < 0 THEN Score = 0
 
@@ -825,21 +826,6 @@ FUNCTION ConvertYtoRow (CurrentY)
         ConvertYtoRow = 1
     END IF
 END FUNCTION
-
-FUNCTION ConvertXtoCol (CurrentX)
-    'Returns the column on the board being currently hovered
-
-    IF CurrentX >= BlockPos(1) AND CurrentX < BlockPos(2) THEN
-        ConvertXtoCol = 1
-    ELSEIF CurrentX >= BlockPos(2) AND CurrentX < BlockPos(3) THEN
-        ConvertXtoCol = 2
-    ELSEIF CurrentX >= BlockPos(3) AND CurrentX < BlockPos(4) THEN
-        ConvertXtoCol = 3
-    ELSEIF CurrentX >= BlockPos(4) THEN
-        ConvertXtoCol = 4
-    END IF
-END FUNCTION
-
 
 FUNCTION Shade& (CurrentShade)
     Shade& = _RGB32(Shades(CurrentShade).R, Shades(CurrentShade).G, Shades(CurrentShade).B)
@@ -1069,6 +1055,8 @@ SUB PrintShadow (x%, y%, Text$, ForeColor&)
 END SUB
 
 SUB SelectGlobalShade
+    DIM i AS LONG
+
     IF Settings.ColorMode = 0 THEN
         GlobalShade = (GlobalShade) MOD MaxShades + 1
     ELSE
@@ -1093,6 +1081,8 @@ SUB PrepareIntro
     'The intro shows the board about to be cleared,
     'which then happens after assets are loaded. The intro
     'is generated using the game engine.
+
+    DIM LoadingMessage$
 
     'DemoMode prevents sounds to be played
     DemoMode = True
@@ -1150,15 +1140,6 @@ SUB Intro
     'Clear the "loading..." text
     _DEST InfoScreen
     CLS , _RGBA32(0, 0, 0, 0)
-    _DEST GameScreen
-
-END SUB
-
-SUB HighLightCol (Col AS LONG)
-
-    _DEST OverlayGraphics
-    CLS , _RGBA32(0, 0, 0, 0)
-    LINE (BlockPos(Col), 16)-STEP(BlockWidth, _HEIGHT(0)), _RGBA32(255, 255, 255, 150), BF
     _DEST GameScreen
 
 END SUB
