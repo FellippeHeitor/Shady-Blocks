@@ -28,6 +28,7 @@ async function openPage(name, width, height, mobile) {
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), "shades-web-"));
     // The normal autoplay rule stays on: sound must work from the first click alone
     const chrome = spawn(chromePath, ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + profile, "--mute-audio", "--no-first-run", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+    process.on("exit", () => { chrome.kill(); fs.rmSync(profile, { recursive: true, force: true }); }); // also after a failure
     const wsUrl = await new Promise(r => { let b = ""; chrome.stderr.on("data", d => { b += d; const m = b.match(/listening on (ws:\S+)/); if (m) r(m[1]); }); });
     const list = await (await fetch("http://127.0.0.1:" + new URL(wsUrl).port + "/json/list")).json();
     const ws = new WebSocket(list.find(t => t.type === "page").webSocketDebuggerUrl);
