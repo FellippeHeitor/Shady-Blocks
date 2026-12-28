@@ -31,4 +31,14 @@ PY
 
 QB64="$(command -v "$QB64")"
 (cd "$(dirname "$QB64")" && "$QB64" -q -x "$WORK/test.bas" -o "$WORK/test") > "$WORK/build.log" 2>&1 || { cat "$WORK/build.log"; exit 1; }
-"$WORK/test"
+
+# The groups don't depend on each other, so they run at the same time
+PIDS=""
+for GROUP in 1 2 3 4 5 6; do
+    "$WORK/test" $GROUP > "$WORK/$GROUP.log" 2>&1 &
+    PIDS="$PIDS $!"
+done
+STATUS=0
+for PID in $PIDS; do wait "$PID" || STATUS=1; done
+for GROUP in 1 2 3 4 5 6; do echo "Group $GROUP:"; cat "$WORK/$GROUP.log"; done
+exit $STATUS

@@ -6,7 +6,7 @@ $CONSOLE:ONLY
 DIM SHARED TestFrame AS LONG, TestKeyFrame AS LONG, TestKeyCode AS STRING
 DIM SHARED Failures AS LONG, Total AS LONG
 DIM t AS LONG, h AS LONG, n AS LONG, f AS LONG, lost AS LONG, c AS LONG, r AS LONG
-DIM Speeds(1 TO 3) AS LONG
+DIM Speeds(1 TO 3) AS LONG, g AS LONG
 
 ON ERROR GOTO Failed
 GameScreen = _NEWIMAGE(600, 800, 32)
@@ -27,6 +27,9 @@ Speeds(1) = ZENINCREMENT: Speeds(2) = NORMALINCREMENT: Speeds(3) = FLASHINCREMEN
 'Slide right over a stack, trying every possible frame: no block may disappear
 FOR t = 1 TO 3
     FOR h = 1 TO 10 STEP 3
+        'Groups 1 to 4 are Zen, one stack height each; group 5 is Normal and Flash
+        IF t = 1 THEN g = (h + 2) \ 3 ELSE g = 5
+        IF g <> VAL(COMMAND$(1)) THEN _CONTINUE
         lost = 0
         FOR f = 1 TO 800 \ Speeds(t) + 20
             NewTest t
@@ -37,6 +40,8 @@ FOR t = 1 TO 3
         Check "late slide, speed" + STR$(Speeds(t)) + ", stack" + STR$(h) + ": frames that lose a block", lost, 0
     NEXT
 NEXT
+
+IF VAL(COMMAND$(1)) <> 6 THEN GOTO Finish 'group 6 is everything below
 
 'A chain: 2 on 2 on 3 on 4 ends as a single darkest block
 NewTest 2
@@ -103,6 +108,7 @@ NEXT
 Check "idle menu leaves no game over", GameOver, False
 DemoMode = False
 
+Finish:
 _DEST _CONSOLE
 PRINT Total - Failures; "of"; Total; "passed"
 IF Failures THEN SYSTEM 1

@@ -68,7 +68,7 @@ All ten commits were made within 35 minutes on 14-15 April 2019, so they are an 
 |---|---|
 | Sliding over a neighbouring stack at the last possible frame deletes its top block. That is 1 frame in 66 per row on Zen, about 1 in 14 on Normal and 1 in 7 on Flash. | 630-646 |
 | After roughly 10 minutes idle in the menu, the demo tops out and leaves `GameOver` set, so the next game ends instantly. | 658 |
-| `_CEIL(RND * n)` can return 0. | 296, 580, 585, 650, 890, 1297 |
+| `_CEIL(RND * n)` can return 0. | 296, 395, 436, 580, 585, 650, 890, 1297 |
 | Turning sound off also disables the danger visuals and music. | 1086 |
 | The countdown plays sounds even with sound off. | 1297 |
 | Scores are saved only through the Quit menu, so closing the window loses them. | 526 |
