@@ -1,0 +1,96 @@
+'Settings and highscores, kept in shades.dat.
+
+SUB ChooseSaveFile
+    'The file is next to the program, except in the macOS app (tools/make_macos_app.sh):
+    'changing files inside it breaks its signature, and installing a new version would
+    'delete them.
+    DIM Folder AS STRING
+
+    SaveFile = "shades.dat"
+    IF INSTR(_OS$, "MACOSX") = 0 OR _FILEEXISTS("../Info.plist") = 0 THEN EXIT SUB
+
+    Folder = ENVIRON$("HOME") + "/Library/Application Support/Cloned Shades"
+    ON ERROR GOTO SaveFailed
+    IF _DIREXISTS(Folder) = 0 THEN MKDIR Folder
+    ON ERROR GOTO 0
+    SaveFile = Folder + "/shades.dat"
+END SUB
+
+SUB LoadSettings
+    'The file is read as one string and taken apart, because QBJS can't GET a TYPE that
+    'has a fixed-length string.
+    DIM Bytes AS STRING, FileNum AS LONG
+
+    ChooseSaveFile
+    IF _FILEEXISTS(SaveFile) THEN
+        FileNum = FREEFILE
+        OPEN SaveFile FOR BINARY AS #FileNum
+        Bytes = SPACE$(LOF(FileNum))
+        GET #FileNum, , Bytes
+        CLOSE #FileNum
+    END IF
+
+    Settings.ID = FileID + CHR$(7)
+    IF LEN(Bytes) >= FileLength AND LEFT$(Bytes, 13) = FileID + CHR$(7) THEN
+        Settings.ColorMode = CVL(MID$(Bytes, 14, 4))
+        Settings.SoundOn = -SGN(ASC(Bytes, 18))
+        Settings.MusicOn = -SGN(ASC(Bytes, 19))
+        Settings.HighscoreZEN = CVL(MID$(Bytes, 20, 4))
+        Settings.HighscoreNORMAL = CVL(MID$(Bytes, 24, 4))
+        Settings.HighscoreFLASH = CVL(MID$(Bytes, 28, 4))
+        Settings.HighscoreFILL = CVL(MID$(Bytes, 32, 4))
+    ELSE
+        'No file, or not a valid one
+        Settings.ColorMode = 0
+        Settings.SoundOn = True
+        Settings.MusicOn = True
+        ClearHighscores
+    END IF
+END SUB
+
+SUB SaveSettings
+    DIM FileNum AS LONG
+
+    ON ERROR GOTO SaveFailed
+    FileNum = FREEFILE
+    OPEN SaveFile FOR BINARY AS #FileNum
+    PUT #FileNum, , Settings
+    CLOSE #FileNum
+    ON ERROR GOTO 0
+END SUB
+
+FUNCTION Highscore& (Mode AS LONG)
+    Highscore& = 0
+    SELECT CASE Mode
+        CASE ZENMODE: Highscore& = Settings.HighscoreZEN
+        CASE NORMALMODE: Highscore& = Settings.HighscoreNORMAL
+        CASE FLASHMODE: Highscore& = Settings.HighscoreFLASH
+        CASE FILLMODE: Highscore& = Settings.HighscoreFILL
+    END SELECT
+END FUNCTION
+
+SUB KeepHighscore (Mode AS LONG, NewScore AS LONG)
+    IF NewScore <= Highscore&(Mode) THEN EXIT SUB
+    SELECT CASE Mode
+        CASE ZENMODE: Settings.HighscoreZEN = NewScore
+        CASE NORMALMODE: Settings.HighscoreNORMAL = NewScore
+        CASE FLASHMODE: Settings.HighscoreFLASH = NewScore
+        CASE FILLMODE: Settings.HighscoreFILL = NewScore
+    END SELECT
+END SUB
+
+SUB ClearHighscores
+    Settings.HighscoreZEN = 0
+    Settings.HighscoreNORMAL = 0
+    Settings.HighscoreFLASH = 0
+    Settings.HighscoreFILL = 0
+END SUB
+
+FUNCTION BestOf& (FirstMode AS LONG, LastMode AS LONG)
+    DIM Mode AS LONG, Best AS LONG
+
+    FOR Mode = FirstMode TO LastMode
+        IF Highscore&(Mode) > Best THEN Best = Highscore&(Mode)
+    NEXT Mode
+    BestOf& = Best
+END FUNCTION

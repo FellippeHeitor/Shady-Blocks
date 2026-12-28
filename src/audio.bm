@@ -1,0 +1,56 @@
+'Sound effects follow the Sound setting and songs follow the Music setting.
+
+SUB LoadSounds
+    DIM i AS LONG
+
+    LineSound = _SNDOPEN("assets/line.ogg", "SYNC")
+    GameOverSound = _SNDOPEN("assets/gameover.ogg", "SYNC")
+    Whistle = _SNDOPEN("assets/whistle.ogg", "SYNC,VOL")
+    IF Whistle THEN _SNDVOL Whistle, 0.02
+    Alarm = _SNDOPEN("assets/alarm.ogg", "SYNC")
+    ShockSound = _SNDOPEN("assets/shock.ogg", "SYNC")
+
+    FOR i = 1 TO 3
+        DropSound(i) = _SNDOPEN("assets/drop" + TRIM$(i) + ".ogg", "SYNC")
+    NEXT i
+    FOR i = 1 TO 4
+        SplashSound(i) = _SNDOPEN("assets/water" + TRIM$(i) + ".ogg", "SYNC")
+    NEXT i
+
+    Songs(ZENSONG) = _SNDOPEN("assets/Water_Prelude.ogg", "SYNC,VOL")
+    Songs(NORMALSONG) = _SNDOPEN("assets/Crowd_Hammer.ogg", "SYNC,VOL")
+    Songs(FLASHSONG) = _SNDOPEN("assets/Upbeat_Forever.ogg", "SYNC,VOL")
+    Songs(DANGERSONG) = _SNDOPEN("assets/quick.ogg", "SYNC,VOL")
+END SUB
+
+SUB PlaySound (Handle AS LONG)
+    IF Handle <> 0 AND Settings.SoundOn <> 0 THEN _SNDPLAYCOPY Handle
+END SUB
+
+SUB PlayDrop
+    'One of the drop sounds
+    DIM i AS LONG
+
+    i = RandomInt&(3)
+    IF DemoMode = False THEN PlaySound DropSound(i)
+END SUB
+
+SUB PlaySong (Song AS LONG, Volume AS SINGLE)
+    IF Settings.MusicOn = 0 OR Songs(Song) = 0 THEN EXIT SUB
+    _SNDVOL Songs(Song), Volume
+    _SNDLOOP Songs(Song)
+END SUB
+
+SUB StopSong (Song AS LONG)
+    IF Songs(Song) THEN _SNDSTOP Songs(Song)
+END SUB
+
+SUB PlayGameSong
+    'The song for what is going on in the game
+    IF InDanger THEN PlaySong DANGERSONG, DANGERVOLUME ELSE PlaySong Modes(GameMode).Song, GAMEVOLUME
+END SUB
+
+SUB StopGameSongs
+    StopSong Modes(GameMode).Song
+    StopSong DANGERSONG
+END SUB

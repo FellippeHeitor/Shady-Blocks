@@ -1,0 +1,322 @@
+'Everything that draws. Four layers make up the window, bottom to top: GameScreen,
+'OverlayGraphics, MenuTip and InfoScreen. UpdateScreen puts them together.
+
+SUB SetupScreen
+    'The window is 600x800. If the desktop is shorter than 900 pixels, it gets smaller,
+    'keeping its shape.
+    DIM WindowWidth AS LONG, WindowHeight AS LONG
+
+    WindowWidth = 600
+    WindowHeight = 800
+    IF INSTR(_OS$, "WIN") THEN
+        IF _HEIGHT(_SCREENIMAGE) < 900 THEN
+            WindowHeight = _HEIGHT(_SCREENIMAGE) - 150
+            WindowWidth = WindowHeight * .75
+        END IF
+    END IF
+
+    InfoScreen = _NEWIMAGE(300, 400, 32)
+    OverlayGraphics = _NEWIMAGE(150, 200, 32)
+    GameScreen = _NEWIMAGE(600, 800, 32)
+    MainScreen = _NEWIMAGE(WindowWidth, WindowHeight, 32)
+
+    BackgroundColor = _RGB32(170, 170, 170)
+    BgImage = _LOADIMAGE("assets/bg.png", 32)
+    IF BgImage < -1 THEN _DONTBLEND BgImage
+
+    SCREEN MainScreen
+    _TITLE "Cloned Shades"
+    IF BgImage < -1 THEN _PUTIMAGE , BgImage, MainScreen
+END SUB
+
+SUB UpdateScreen
+    IF DemoMode = False THEN DrawScore
+
+    _PUTIMAGE , GameScreen, MainScreen
+    IF InMenu OR InDanger OR InWatchOut THEN
+        _PUTIMAGE , OverlayGraphics, MainScreen
+        IF MenuTip THEN
+            _PUTIMAGE (_WIDTH(MainScreen) \ 2 - _WIDTH(MenuTip) \ 2, _HEIGHT(MainScreen) \ 2 - _HEIGHT(MenuTip) \ 2), MenuTip, MainScreen
+        END IF
+    END IF
+    IF InMenu = False THEN _PUTIMAGE , InfoScreen, MainScreen
+    _DISPLAY
+END SUB
+
+'Colors -----------------------------------------------------------------
+
+SUB NextPalette
+    'Uses the colors chosen in the settings, or the next ones if they're automatic
+    DIM i AS LONG
+
+    IF Settings.ColorMode = 0 THEN CurrentPalette = CurrentPalette MOD Palettes + 1 ELSE CurrentPalette = Settings.ColorMode
+    SELECT CASE CurrentPalette
+        CASE 1: RESTORE Greens
+        CASE 2: RESTORE Oranges
+        CASE 3: RESTORE Blues
+        CASE 4: RESTORE Pinks
+    END SELECT
+    FOR i = 1 TO DARKEST
+        READ Shades(i).R, Shades(i).G, Shades(i).B
+    NEXT i
+END SUB
+
+FUNCTION Shade& (ThisShade AS LONG)
+    Shade& = _RGB32(Shades(ThisShade).R, Shades(ThisShade).G, Shades(ThisShade).B)
+END FUNCTION
+
+'The board --------------------------------------------------------------
+
+SUB DrawBackground (x1 AS LONG, y1 AS LONG, x2 AS LONG, y2 AS LONG)
+    'Erases part of the game screen
+    IF BgImage < -1 THEN
+        _PUTIMAGE (x1, y1)-(x2, y2), BgImage, GameScreen, (x1, y1)-(x2, y2)
+    ELSE
+        LINE (x1, y1)-(x2, y2), BackgroundColor, BF
+    END IF
+END SUB
+
+SUB DrawBlock (Column AS LONG, ThisY AS LONG, ThisShade AS LONG)
+    LINE (ColumnX&(Column), ThisY)-STEP(BlockWidth, BlockHeight), Shade&(ThisShade), BF
+END SUB
+
+SUB EraseBlock (Column AS LONG, ThisY AS LONG)
+    DrawBackground ColumnX&(Column), ThisY, ColumnX&(Column) + BlockWidth, ThisY + BlockHeight
+END SUB
+
+SUB DrawBoard
+    DIM Row AS LONG, Column AS LONG
+
+    IF BgImage < -1 THEN _PUTIMAGE , BgImage, GameScreen ELSE CLS , BackgroundColor
+    FOR Row = 1 TO Rows
+        FOR Column = Columns TO 1 STEP -1
+            IF Board(Row, Column).State THEN DrawBlock Column, RowY&(Row), Board(Row, Column).Shade
+        NEXT Column
+    NEXT Row
+END SUB
+
+SUB EraseFallingBlock (Distance AS LONG)
+    'Only what the block uncovers by falling this far from where it was last drawn
+    DrawBackground ColumnX&(CurrentColumn), PrevY, ColumnX&(CurrentColumn) + BlockWidth, PrevY + Distance
+END SUB
+
+SUB DrawFallingBlock
+    DrawBlock CurrentColumn, Y, CurrentShade
+    PrevY = Y
+END SUB
+
+SUB DrawNextShade (Opacity AS LONG)
+    'The bar at the top slowly takes the color of the next block
+    LINE (0, 0)-(599, 15), _RGBA32(Shades(NextShade).R, Shades(NextShade).G, Shades(NextShade).B, Opacity), BF
+END SUB
+
+'Animations -------------------------------------------------------------
+
+SUB AnimateNewBlock
+    'The bar at the top shrinks to where the new block will fall. A key skips it.
+    CONST Steps = 15
+    DIM i AS LONG, k AS STRING
+    DIM LineStart AS LONG, LineEnd AS LONG, LeftStep AS LONG, RightStep AS LONG
+
+    LineStart = 0
+    LineEnd = 599
+    LeftStep = (CurrentColumn - 1) * BlockWidth / Steps
+    RightStep = (LineEnd - CurrentColumn * BlockWidth) / Steps
+
+    FOR i = 1 TO Steps
+        _LIMIT 120
+        DrawBackground 0, 0, 599, 15
+        LINE (LineStart, 0)-(LineEnd, 15), Shade&(CurrentShade), BF
+        LineStart = LineStart + LeftStep
+        LineEnd = LineEnd - RightStep
+        k = INKEY$
+        IF k <> "" THEN
+            PendingKey = k
+            EXIT FOR
+        END IF
+        UpdateScreen
+    NEXT i
+    DrawBackground 0, 0, 599, 15
+END SUB
+
+SUB AnimateMerge
+    'The block that landed sinks into the one below while both get darker
+    CONST Steps = 32
+    DIM i AS LONG, x AS LONG, Top AS LONG, Height AS LONG
+    DIM R AS SINGLE, G AS SINGLE, B AS SINGLE
+    DIM RStep AS SINGLE, GStep AS SINGLE, BStep AS SINGLE
+
+    R = Shades(CurrentShade).R
+    G = Shades(CurrentShade).G
+    B = Shades(CurrentShade).B
+    RStep = (R - Shades(CurrentShade + 1).R) / Steps
+    GStep = (G - Shades(CurrentShade + 1).G) / Steps
+    BStep = (B - Shades(CurrentShade + 1).B) / Steps
+
+    x = ColumnX&(CurrentColumn)
+    Top = RowY&(CurrentRow)
+    Height = BlockHeight * 2
+
+    FOR i = 0 TO Steps
+        _LIMIT Modes(GameMode).MergeRate
+        R = R - RStep
+        G = G - GStep
+        B = B - BStep
+        Height = Height - BlockHeight / Steps
+        DrawBackground x, Top, x + BlockWidth, Top + BlockHeight * 2 + 1
+        LINE (x, Top + BlockHeight * 2 - Height - 1)-STEP(BlockWidth, Height + 2), _RGB32(R, G, B), BF
+        IF Modes(GameMode).AvoidMerges THEN DrawScolding "WATCH OUT!", i
+        UpdateScreen
+    NEXT i
+    InWatchOut = False
+END SUB
+
+SUB AnimateLine (Row AS LONG)
+    'The background opens up from the middle of the line
+    DIM i AS LONG, Middle AS LONG
+
+    Middle = RowY&(Row) + BlockHeight \ 2
+    FOR i = 1 TO BlockHeight \ 2
+        _LIMIT 60
+        DrawBackground 0, Middle - i, 599, Middle + i
+        IF Modes(GameMode).AvoidMerges THEN DrawScolding "ARE YOU CRAZY?!", i - 1
+        UpdateScreen
+    NEXT i
+    InWatchOut = False
+END SUB
+
+'Text and overlays ------------------------------------------------------
+
+SUB PrintShadow (x AS LONG, y AS LONG, Text AS STRING, TextColor AS LONG)
+    COLOR _RGBA32(170, 170, 170, 170), _RGBA32(0, 0, 0, 0)
+    _PRINTSTRING (x + 1, y + 1), Text
+    COLOR TextColor, _RGBA32(0, 0, 0, 0)
+    _PRINTSTRING (x, y), Text
+END SUB
+
+SUB PrintCentered (y AS LONG, Text AS STRING, TextColor AS LONG)
+    PrintShadow _WIDTH \ 2 - _PRINTWIDTH(Text) \ 2, y, Text, TextColor
+END SUB
+
+SUB FillOverlay (ThisColor AS _UNSIGNED LONG)
+    DIM PreviousDest AS LONG
+
+    PreviousDest = _DEST
+    _DEST OverlayGraphics
+    CLS , ThisColor
+    _DEST PreviousDest
+END SUB
+
+SUB DrawWarning (Message AS STRING, ThisColor AS _UNSIGNED LONG)
+    'Covers the board with a color and a message in the middle
+    DIM PreviousDest AS LONG
+
+    FillOverlay ThisColor
+    PreviousDest = _DEST
+    _DEST OverlayGraphics
+    PrintCentered _HEIGHT \ 2 - _FONTHEIGHT \ 2, Message, _RGB32(255, 255, 255)
+    _DEST PreviousDest
+END SUB
+
+SUB DrawScolding (Message AS STRING, Frame AS LONG)
+    'Flashes when the player does what the mode is about avoiding
+    InWatchOut = True
+    IF Frame MOD 2 THEN DrawWarning Message, _RGB32(255, 255, 0) ELSE DrawWarning Message, _RGBA32(0, 0, 0, 100)
+END SUB
+
+SUB ShowAlert
+    'Called by AlertTimer while a pile is about to reach the top
+    STATIC FadeLevel AS LONG
+
+    IF InMenu OR InWatchOut THEN EXIT SUB
+    IF FadeLevel > 100 THEN FadeLevel = 0
+    FadeLevel = FadeLevel + 1
+    IF Modes(GameMode).AvoidMerges THEN
+        DrawWarning "BE EXTRA CAREFUL!", _RGBA32(0, 255, 0, FadeLevel)
+    ELSE
+        DrawWarning "DANGER!", _RGBA32(255, 0, 0, FadeLevel)
+    END IF
+END SUB
+
+SUB DrawScore
+    DIM Best AS LONG
+
+    IF Score = PreviousScore THEN EXIT SUB
+    PreviousScore = Score
+    Best = Highscore&(GameMode)
+
+    _DEST InfoScreen
+    CLS , _RGBA32(0, 0, 0, 0)
+    PrintShadow 15, 15, "Score:" + STR$(Score), _RGB32(255, 255, 255)
+    _FONT 8
+    IF Score < Best THEN
+        PrintShadow 15, 32, "Highscore: " + TRIM$(Best), _RGB32(255, 255, 255)
+    ELSEIF Score > Best AND Best > 0 THEN
+        PrintShadow 15, 32, "You beat the highscore!", _RGB32(255, 255, 255)
+    END IF
+    _FONT 16
+    _DEST GameScreen
+END SUB
+
+SUB DrawMenu (Choice AS LONG, MaxChoice AS LONG, Choices() AS STRING, Info() AS STRING)
+    'Choices ending with CHR$(0) can't be chosen: titles, spaces and unavailable items
+    DIM i AS LONG, ItemY AS LONG, Text AS STRING
+
+    _DEST OverlayGraphics
+    CLS , _RGBA32(255, 255, 255, 100)
+    ItemY = _HEIGHT / 2 - (_FONTHEIGHT * MaxChoice + _FONTHEIGHT) / 2
+    FOR i = 1 TO MaxChoice
+        ItemY = ItemY + _FONTHEIGHT
+        Text = Choices(i)
+        IF i = Choice THEN
+            PrintShadow _WIDTH \ 2 - _PRINTWIDTH("> " + Text) \ 2, ItemY, CHR$(16) + Text, Shade&(5)
+            IF LEN(Info(i)) THEN
+                _FONT 8
+                COLOR Shade&(5)
+                _PRINTSTRING (_WIDTH \ 2 - _PRINTWIDTH(Info(i)) \ 2, _HEIGHT - 8), Info(i)
+                _FONT 16
+            END IF
+        ELSEIF RIGHT$(Text, 1) = CHR$(0) THEN
+            PrintCentered ItemY, LEFT$(Text, LEN(Text) - 1), _RGB32(255, 255, 255)
+        ELSE
+            PrintCentered ItemY, Text, Shade&(4)
+        END IF
+    NEXT i
+    _DEST GameScreen
+END SUB
+
+FUNCTION TipImage& (TipWidth AS LONG, Lines() AS STRING)
+    'A box with an explanation, for a menu to show after a while
+    DIM Tip AS LONG, i AS LONG, PreviousDest AS LONG
+
+    PreviousDest = _DEST
+    Tip = _NEWIMAGE(TipWidth, 130, 32)
+    _DEST Tip
+    LINE (0, 0)-(TipWidth - 1, 129), _RGBA32(255, 255, 255, 235), BF
+    LINE (0, 0)-(TipWidth - 1, 129), _RGB32(0, 0, 0), B
+    FOR i = 1 TO UBOUND(Lines)
+        IF LEN(Lines(i)) THEN PrintCentered (i - 1) * _FONTHEIGHT, Lines(i), _RGB32(0, 0, 0)
+    NEXT i
+    _DEST PreviousDest
+    TipImage& = Tip
+END FUNCTION
+
+SUB MakeIcon
+    'The window's icon (Windows only) is made of the five shades
+    CONST IconSize = 16
+    DIM Icon AS LONG, PreviousDest AS LONG, i AS LONG
+
+    Icon = _NEWIMAGE(IconSize, IconSize, 32)
+    PreviousDest = _DEST
+    _DEST Icon
+    FOR i = 1 TO DARKEST
+        LINE (0, i * (IconSize / 5) - (IconSize / 5))-(IconSize, i * (IconSize / 5)), Shade&(i), BF
+    NEXT i
+    _ICON Icon
+    _FREEIMAGE Icon
+    _DEST PreviousDest
+END SUB
+
+FUNCTION TRIM$ (Number AS LONG)
+    TRIM$ = LTRIM$(STR$(Number))
+END FUNCTION

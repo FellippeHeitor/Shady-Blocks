@@ -44,6 +44,8 @@ Keep the `assets/` folder next to the program.
 
 To make the macOS app, run `tools/make_macos_app.sh path/to/qb64pe`. To check the game rules, run `tools/test_board.sh path/to/qb64pe`.
 
+The code is in `shades.bas` and the `src/` folder; `shades.bas` lists what each file does. After changing how the code is organized, `tools/compare.py path/to/qb64pe` plays the same games in version 1.1 and in yours, and reports any difference.
+
 ## More
 
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version

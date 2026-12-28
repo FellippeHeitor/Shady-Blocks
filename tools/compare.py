@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Checks that the game still plays exactly like an earlier version.
+
+Usage: tools/compare.py path/to/qb64pe [--ref v1.1] [--seeds 12] [--frames 4500]
+
+Builds both versions as console programs with the clock, keyboard, sounds and random
+numbers replaced by predictable ones, plays the same games in both, and compares score,
+board, sounds and picture frame by frame, and the saved file at the end. The mouse is
+left out.
+"""
+import argparse, os, re, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# Intended differences from 1.1, applied to its source so that the rest can be compared
+FIXES_1_1 = [
+    # A key pressed on the frame a block lands no longer moves it
+    ("        IF NOT DemoMode AND Increment < BlockHeight THEN\n", "        IF BlockPut AND NOT DemoMode THEN EXIT DO\n        IF NOT DemoMode AND Increment < BlockHeight THEN\n"),
+    # "Go back" in the skills menu no longer starts a game just to end it
+    ("            ERASE Board\n            Score = 0\n", "            IF GameEnded THEN GameEnded = False: _CONTINUE\n            ERASE Board\n            Score = 0\n"),
+    # In Fill mode, the flashing starts with the same color on every merge of a chain
+    ("                    FOR Merge = 0 TO MergeSteps", "                    WatchOutColor = False\n                    FOR Merge = 0 TO MergeSteps"),
+    # The intro's falling block is on the board while it merges, as in the game
+    ("    Board(4, 3).State = False\n", ""),
+]
+
+TRACE = r'''
+SUB TraceFrame
+    DIM h AS _UNSIGNED LONG, m AS _MEM, o AS _OFFSET, p AS _UNSIGNED LONG, r AS LONG, c AS LONG, s AS STRING
+    TestFrame = TestFrame + 1
+    TestIdle = 0
+    TestClock = TestClock + .04
+    FOR r = 12 TO 1 STEP -1
+        FOR c = 1 TO 4
+            IF Board(r, c).State THEN s = s + CHR$(48 + Board(r, c).Shade) ELSE s = s + "."
+        NEXT
+    NEXT
+    IF TestFrame MOD 3 = 0 THEN
+        m = _MEMIMAGE(MainScreen)
+        o = m.OFFSET
+        $CHECKING:OFF
+        DO WHILE o < m.OFFSET + m.SIZE
+            p = _MEMGET(m, o, _UNSIGNED LONG)
+            h = (h * 33 + p) AND &HFFFFFFFF
+            o = o + 28 'every seventh pixel: 7 and 600 share no factors, so all columns are covered
+        LOOP
+        $CHECKING:ON
+        _MEMFREE m
+    END IF
+    PRINT #99, TestFrame; Score; TotalMerges; TotalLines; s; h
+    IF TestFrame >= VAL(COMMAND$(2)) THEN CLOSE #99: SYSTEM
+    TestRnd = (TestRnd * 1103515245 + 12345) AND 2147483647
+    r = (TestRnd \ 65536) MOD 1000
+    IF InGame AND NOT InMenu AND TestFrame MOD 400 = 0 THEN
+        'Real rows are hard to complete: make one out of whatever is at the bottom
+        IF Board(1, 1).State AND Board(1, 2).State AND Board(1, 3).State AND Board(1, 4).State THEN
+            FOR c = 1 TO 4: Board(1, c).Shade = 5: NEXT
+        END IF
+    END IF
+    IF InGame AND NOT InMenu THEN
+        'Mostly looks for a block of the same shade to land on, as people do
+        c = CurrentColumn
+        FOR p = 1 TO 4
+            IF TestTop(p) = CurrentShade AND TestTop(c) <> CurrentShade THEN c = p
+        NEXT
+        IF VAL(COMMAND$(1)) MOD 3 = 0 THEN
+            'Every third player is reckless, and loses
+            r = r + 1000
+            IF r < 1150 THEN TestKey = CHR$(0) + CHR$(80)
+        END IF
+        SELECT CASE r
+            CASE 0 TO 199
+                IF c < CurrentColumn THEN TestKey = CHR$(0) + CHR$(75)
+                IF c > CurrentColumn THEN TestKey = CHR$(0) + CHR$(77)
+                IF c = CurrentColumn AND r < 80 THEN TestKey = CHR$(0) + CHR$(80)
+            CASE 200 TO 219: TestKey = CHR$(0) + CHR$(75)
+            CASE 220 TO 239: TestKey = CHR$(0) + CHR$(77)
+            CASE 240: TestKey = CHR$(27)
+        END SELECT
+    ELSE
+        SELECT CASE r
+            CASE 0 TO 39: TestKey = CHR$(0) + CHR$(80)
+            CASE 40 TO 44: TestKey = CHR$(0) + CHR$(72)
+            CASE 50 TO 109: TestKey = CHR$(13)
+        END SELECT
+    END IF
+    IF InDanger THEN ShowAlert
+    IF InMenu AND NOT InGame AND TestFrame MOD 90 = 0 THEN @PALETTE
+END SUB
+
+FUNCTION TestTop& (Col AS LONG)
+    'The shade on top of a column
+    DIM r AS LONG
+    FOR r = 1 TO 12
+        IF Board(r, Col).State THEN TestTop& = Board(r, Col).Shade
+    NEXT
+END FUNCTION
+
+FUNCTION TestInkey$
+    TestIdle = TestIdle + 1
+    IF TestIdle > 50 THEN TestIdle = 0: TestKey = CHR$(13) 'waiting without drawing, as the end screen does
+    TestInkey$ = TestKey
+    TestKey = ""
+END FUNCTION
+
+FUNCTION TestOpen& (f AS STRING)
+    TestSounds = TestSounds + 1
+    TestName(TestSounds) = f
+    TestVolume(TestSounds) = 1
+    TestOpen& = TestSounds
+END FUNCTION
+
+SUB TestPlay (h AS LONG)
+    PRINT #99, "play "; TestName(h); TestVolume(h)
+END SUB
+
+SUB TestVol (h AS LONG, v AS SINGLE)
+    TestVolume(h) = v
+END SUB
+
+SUB TestLoop (h AS LONG)
+    TestPlaying(h) = -1
+    PRINT #99, "loop "; TestName(h); TestVolume(h)
+END SUB
+
+SUB TestStop (h AS LONG)
+    IF TestPlaying(h) THEN PRINT #99, "stop "; TestName(h)
+    TestPlaying(h) = 0
+END SUB
+'''
+
+def expand(read, name):
+    """The program with its $INCLUDE files in place"""
+    text = read(name).replace("\r\n", "\n")
+    return re.sub(r"^\s*'\$INCLUDE:\s*'(.+?)'.*$", lambda m: expand(read, os.path.normpath(os.path.join(os.path.dirname(name), m.group(1)))), text, flags=re.M | re.I)
+
+def testable(text):
+    def swap(pattern, new, text, least=1):
+        text, n = re.subn(pattern, new, text)
+        if n < least: sys.exit("compare.py: nothing matches " + pattern)
+        return text
+    text = swap(r"\$EXEICON.*", "$CONSOLE:ONLY", text)
+    text = swap(r"(?m)^OPTION _EXPLICIT$", "OPTION _EXPLICIT\n_DEST _CONSOLE\nDIM SHARED TestFrame AS LONG, TestIdle AS LONG, TestClock AS DOUBLE, TestKey AS STRING, TestRnd AS _INTEGER64, TestSounds AS LONG\n"
+        "DIM SHARED TestName(1 TO 50) AS STRING, TestVolume(1 TO 50) AS SINGLE, TestPlaying(1 TO 50) AS LONG\n"
+        'OPEN "trace.txt" FOR OUTPUT AS #99\nTestRnd = VAL(COMMAND$(1)) * 7919', text)
+    text = swap(r"(?m)^\s*(SCREEN MainScreen|_TITLE .*)$", "", text, 2)
+    text = swap(r"RANDOMIZE TIMER", "RANDOMIZE VAL(COMMAND$(1))", text)
+    text = swap(r"ON TIMER\(.*", "", text)
+    text = swap(r"\bTIMER\(\w+\) (ON|OFF|FREE)", "TestClock = TestClock", text)
+    text = swap(r"(?<![\w.])TIMER\b(?!\()", "TestClock", text)
+    text = swap(r"\b_(LIMIT|DELAY) [\w.()]+", "TestClock = TestClock", text)
+    text = swap(r"(?m)\b_DISPLAY\b", "TraceFrame", text)
+    text = swap(r"INKEY\$", "TestInkey$", text)
+    text = swap(r"\b_KEYCLEAR\b", 'TestKey = ""', text)
+    text = swap(r"\b_MOUSEINPUT\b", "0", text)
+    text = swap(r"\b_MOUSE(X|Y|BUTTON\(1\))", "0", text)
+    text = swap(r"_SNDOPEN\((.*), \"[A-Z,]+\"\)", r"TestOpen&(\1)", text)
+    for a, b in (("PLAYCOPY", "Play"), ("VOL", "Vol"), ("LOOP", "Loop"), ("STOP", "Stop")):
+        text = swap(r"\b_SND" + a + r"\b", "Test" + b, text)
+    text = re.sub(r"\b_(ICON \w+|SCREENMOVE _MIDDLE)", "TestClock = TestClock", text)
+    return text + TRACE.replace("@PALETTE", "NextPalette" if "SUB NextPalette" in text else "SelectGlobalShade")
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("qb64pe"); ap.add_argument("--ref", default="v1.1"); ap.add_argument("--seeds", type=int, default=12)
+    ap.add_argument("--frames", type=int, default=4500); ap.add_argument("--no-fixes", action="store_true"); ap.add_argument("--keep", action="store_true", help="keep the test programs")
+    a = ap.parse_args()
+    qb = os.path.abspath(os.path.expanduser(a.qb64pe))
+    git = lambda name: subprocess.run(["git", "show", f"{a.ref}^{{commit}}:{name}"], cwd=ROOT, check=True, capture_output=True).stdout.decode("latin1")
+    if a.ref == "v1.1": git = lambda name: subprocess.run(["git", "show", f"refs/tags/v1.1:{name}"], cwd=ROOT, check=True, capture_output=True).stdout.decode("latin1")
+    here = lambda name: open(os.path.join(ROOT, name), encoding="latin1").read()
+    with tempfile.TemporaryDirectory(delete=not a.keep) as work:
+        old = expand(git, "shades.bas")
+        if a.ref == "v1.1" and not a.no_fixes:
+            for before, new in FIXES_1_1:
+                if before not in old: sys.exit("compare.py: a 1.1 fix no longer applies")
+                old = old.replace(before, new, 1)
+        def build(which):
+            name, text = which
+            source = os.path.join(work, name + ".bas")
+            open(source, "w", encoding="latin1").write(testable(text))
+            r = subprocess.run([qb, "-q", "-x", source, "-o", os.path.join(work, name)], cwd=os.path.dirname(qb), capture_output=True, text=True)
+            if not os.path.exists(os.path.join(work, name)): sys.exit(name + " doesn't compile:\n" + r.stdout + r.stderr)
+        with ThreadPoolExecutor(2) as pool: list(pool.map(build, [("old", old), ("new", expand(here, "shades.bas"))]))
+
+        def play(job):
+            name, seed = job
+            folder = os.path.join(work, f"{name}{seed}"); os.makedirs(folder)
+            shutil.copy(os.path.join(work, name), os.path.join(folder, "game"))
+            os.symlink(os.path.join(ROOT, "assets"), os.path.join(folder, "assets"))
+            r = subprocess.run([os.path.join(folder, "game"), str(seed), str(a.frames)], cwd=folder, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+            saved = os.path.join(folder, "shades.dat")
+            return open(os.path.join(folder, "trace.txt")).read().splitlines(), open(saved, "rb").read() if os.path.exists(saved) else b"", r.stdout + r.stderr
+        jobs = [(n, s) for s in range(1, a.seeds + 1) for n in ("old", "new")]
+        with ThreadPoolExecutor(max(2, (os.cpu_count() or 4) // 2)) as pool: runs = dict(zip(jobs, pool.map(play, jobs)))
+        bad = 0
+        for s in range(1, a.seeds + 1):
+            (t1, f1, e1), (t2, f2, e2) = runs["old", s], runs["new", s]
+            frames = [l.split() for l in t2 if l[:1] == " "]
+            what = f"{len(frames)} frames, best score {max([int(l[1]) for l in frames] or [0])}, {max([int(l[2]) for l in frames] or [0])} merges, {max([int(l[3]) for l in frames] or [0])} lines, {len(t2) - len(frames)} sounds"
+            if t1 == t2 and f1 == f2 and frames and not e1 + e2: print(f"PASS  seed {s}: {what}"); continue
+            bad += 1
+            print(f"FAIL  seed {s}: {what} {e1} {e2}" + ("" if f1 == f2 else " (the saved files differ)"))
+            for i in range(max(len(t1), len(t2))):
+                l1, l2 = (t[i] if i < len(t) else "(ended)" for t in (t1, t2))
+                if l1 != l2: print("      old " + l1 + "\n      new " + l2); break
+        heard = {l.split()[1].split("/")[1] for (n, _), run in runs.items() if n == "new" for l in run[0] if l[:1] != " "}
+        missing = sorted({f for f in os.listdir(os.path.join(ROOT, "assets")) if f.endswith(".ogg")} - heard)
+        print("Every sound and song was played" if not missing else "Never played, so less well covered: " + ", ".join(missing))
+        sys.exit(1 if bad else 0)
+main()

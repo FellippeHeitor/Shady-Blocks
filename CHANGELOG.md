@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0 (unreleased)
+
+- Fixed: pressing left or right at the exact moment a block landed could stop it from merging, and erase it from the screen.
+- The source code is now split into files by what they do, in the `src` folder.
+
 ## 1.1
 
 ### Fixes

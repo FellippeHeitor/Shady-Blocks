@@ -1,0 +1,74 @@
+'Keyboard and mouse. The rest of the program sees both as keys.
+
+FUNCTION ArrowKey$ (Code AS STRING)
+    'Up, down, left and right arrive as CHR$(0) followed by H, P, K and M
+    ArrowKey$ = CHR$(0) + Code
+END FUNCTION
+
+FUNCTION GameKey$ (Dropping AS LONG)
+    'The next key for the falling block. While it is dropping, keys wait for the next one.
+    DIM k AS STRING, Drag AS STRING
+
+    IF Dropping = False THEN
+        k = PendingKey
+        PendingKey = ""
+        IF k = "" THEN k = INKEY$
+    END IF
+    Drag = MouseDrag$
+    IF Drag <> "" THEN k = Drag
+    GameKey$ = k
+END FUNCTION
+
+FUNCTION MouseDrag$
+    'Turns dragging the mouse into arrow keys. Code courtesy of Steve McNeill.
+    STATIC OldX AS LONG, OldY AS LONG
+    DIM MX AS LONG, MY AS LONG
+
+    MouseDrag$ = ""
+    DO WHILE _MOUSEINPUT: LOOP
+    MX = _MOUSEX
+    MY = _MOUSEY
+    IF _MOUSEBUTTON(1) THEN
+        IF ABS(OldX - MX) > 100 THEN
+            IF OldX < MX THEN MouseDrag$ = ArrowKey$("M") ELSE MouseDrag$ = ArrowKey$("K")
+            OldX = MX
+        END IF
+        IF ABS(OldY - MY) > 100 THEN
+            IF OldY < MY THEN MouseDrag$ = ArrowKey$("P")
+            OldY = MY
+        END IF
+    ELSE
+        OldX = MX
+        OldY = MY
+    END IF
+END FUNCTION
+
+SUB ForgetKeys
+    _KEYCLEAR
+    PendingKey = ""
+END SUB
+
+SUB KeepLastKey
+    'Empties the keyboard buffer after an animation, keeping the last sideways move
+    'or ESC for the next block. Down is left out: holding it to drop a block repeats
+    'the key, and the next block would drop right away too.
+    DIM k AS STRING
+
+    DO
+        k = INKEY$
+        IF k = ArrowKey$("K") OR k = ArrowKey$("M") OR k = CHR$(27) THEN PendingKey = k
+    LOOP UNTIL k = ""
+END SUB
+
+FUNCTION MenuItemAt& (WindowY AS LONG, MaxChoice AS LONG, Choices() AS STRING)
+    'The available menu item at this height in the window, or 0.
+    'Uses the same positions as DrawMenu.
+    CONST ItemHeight = 16
+    DIM FirstY AS LONG, Item AS LONG
+
+    MenuItemAt& = 0
+    FirstY = _HEIGHT(OverlayGraphics) / 2 - (ItemHeight * MaxChoice + ItemHeight) / 2 + ItemHeight
+    Item = INT((WindowY * _HEIGHT(OverlayGraphics) / _HEIGHT(MainScreen) - FirstY) / ItemHeight) + 1
+    IF Item < 1 OR Item > MaxChoice THEN EXIT FUNCTION
+    IF RIGHT$(Choices(Item), 1) <> CHR$(0) THEN MenuItemAt& = Item
+END FUNCTION

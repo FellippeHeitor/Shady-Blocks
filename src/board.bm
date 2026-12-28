@@ -1,0 +1,182 @@
+'The rules of the game. Nothing here draws, plays sounds or reads the keyboard, so
+'tools/test_board.bas can test it on its own.
+'
+'A block's turn: StartBlock, StepBlock on every frame (with MoveSideways when the
+'player asks) until it lands, then ScoreMerge and MergeDown while CanMerge, and
+'finally ScoreLine and RemoveLine while there is a FullLine.
+
+SUB ResetGame
+    ERASE Board
+    Score = 0
+    TotalMerges = 0
+    TotalLines = 0
+    GameOver = False
+    GameEnded = False
+    NextShade = RandomInt(3)
+END SUB
+
+SUB StartBlock
+    'A new block, above the board in a random column
+    CurrentColumn = RandomInt(Columns)
+    CurrentShade = NextShade
+    NextShade = RandomInt(3)
+    Y = -48
+    CurrentRow = Rows
+    AlignedWithRow = False
+    BlockPut = False
+END SUB
+
+FUNCTION StepBlock& (Distance AS LONG)
+    'Moves the block down and returns BLOCKFALLING, BLOCKLANDED or BLOCKTOPPEDOUT.
+
+    'If the block was already aligned, it may have been moved sideways since, so check
+    'for something under it in its current column before going on.
+    IF AlignedWithRow AND BlockIsResting& THEN
+        BlockPut = True
+    ELSEIF AlignedWithRow = False AND RowAt&(Y + Distance) <> RowAt&(Y) THEN
+        'Never skip a row: stop at each one
+        Y = RowY&(RowAt&(Y))
+        AlignedWithRow = True
+    ELSE
+        Y = Y + Distance
+        AlignedWithRow = False
+    END IF
+
+    CurrentRow = RowAt&(Y)
+    IF AlignedWithRow AND BlockIsResting& THEN BlockPut = True
+
+    IF BlockPut = False THEN
+        StepBlock& = BLOCKFALLING
+        EXIT FUNCTION
+    END IF
+
+    AddPoints Modes(GameMode).BlockPoints
+    Board(CurrentRow, CurrentColumn).State = True
+    Board(CurrentRow, CurrentColumn).Shade = CurrentShade
+    StepBlock& = BLOCKLANDED
+    'A block in the top row is only allowed if it can still merge
+    IF CurrentRow = Rows AND CurrentShade <> Board(Rows - 1, CurrentColumn).Shade THEN StepBlock& = BLOCKTOPPEDOUT
+END FUNCTION
+
+FUNCTION MoveSideways& (Direction AS LONG)
+    'Moves the falling block to the next column (-1 = left, 1 = right) if there is room.
+    'Returns True if it moved.
+    DIM Target AS LONG
+
+    MoveSideways& = False
+    IF BlockPut THEN EXIT FUNCTION
+    Target = CurrentColumn + Direction
+    IF Target < 1 OR Target > Columns THEN EXIT FUNCTION
+    IF Board(CurrentRow, Target).State THEN EXIT FUNCTION
+    CurrentColumn = Target
+    MoveSideways& = True
+END FUNCTION
+
+FUNCTION CanMerge&
+    'True if the block that landed has the shade of the one below. The darkest don't merge.
+    CanMerge& = False
+    IF BlockPut = False OR CurrentRow = 1 OR CurrentShade = DARKEST THEN EXIT FUNCTION
+    IF Board(CurrentRow - 1, CurrentColumn).Shade = CurrentShade THEN CanMerge& = True
+END FUNCTION
+
+SUB ScoreMerge
+    AddPoints Modes(GameMode).MergePoints + Modes(GameMode).ShadePoints * CurrentShade
+    TotalMerges = TotalMerges + 1
+END SUB
+
+SUB MergeDown
+    'The block joins the one below, which gets darker and may merge again
+    Board(CurrentRow, CurrentColumn).State = False
+    CurrentRow = CurrentRow - 1
+    CurrentShade = CurrentShade + 1
+    Board(CurrentRow, CurrentColumn).Shade = CurrentShade
+    Y = RowY&(CurrentRow)
+END SUB
+
+FUNCTION FullLine&
+    'The lowest row with four blocks of the same shade, or 0
+    DIM Row AS LONG, Column AS LONG, Matching AS LONG
+
+    FullLine& = 0
+    FOR Row = 1 TO Rows
+        Matching = 0
+        FOR Column = 1 TO Columns
+            IF Board(Row, Column).State AND Board(Row, Column).Shade = Board(Row, 1).Shade THEN Matching = Matching + 1
+        NEXT Column
+        IF Matching = Columns THEN
+            FullLine& = Row
+            EXIT FUNCTION
+        END IF
+    NEXT Row
+END FUNCTION
+
+SUB ScoreLine
+    AddPoints Modes(GameMode).LinePoints
+END SUB
+
+SUB RemoveLine (FirstRow AS LONG)
+    'Everything above comes down one row
+    DIM Row AS LONG, Column AS LONG
+
+    TotalLines = TotalLines + 1
+    FOR Column = 1 TO Columns
+        FOR Row = FirstRow TO Rows - 1
+            Board(Row, Column).State = Board(Row + 1, Column).State
+            Board(Row, Column).Shade = Board(Row + 1, Column).Shade
+        NEXT Row
+        Board(Rows, Column).State = False
+        Board(Rows, Column).Shade = 0
+    NEXT Column
+END SUB
+
+FUNCTION BoardInDanger&
+    'True if any pile is 11 blocks high
+    DIM Column AS LONG
+
+    BoardInDanger& = False
+    FOR Column = 1 TO Columns
+        IF Board(Rows - 1, Column).State THEN BoardInDanger& = True
+    NEXT Column
+END FUNCTION
+
+FUNCTION BlockIsResting&
+    'True if the current block is on the ground or on top of another block
+    IF CurrentRow = 1 THEN
+        BlockIsResting& = True
+    ELSE
+        BlockIsResting& = Board(CurrentRow - 1, CurrentColumn).State
+    END IF
+END FUNCTION
+
+SUB AddPoints (Points AS LONG)
+    Score = Score + Points
+    IF Score < 0 THEN Score = 0
+END SUB
+
+FUNCTION RowY& (Row AS LONG)
+    'Where the top of a block in this row is on the screen
+    RowY& = 800 - (BlockHeight + 1) * Row
+END FUNCTION
+
+FUNCTION RowAt& (ThisY AS LONG)
+    'The row a block at this height is passing through
+    DIM Row AS LONG
+
+    RowAt& = 0
+    FOR Row = Rows TO 1 STEP -1
+        IF ThisY <= RowY&(Row) THEN
+            RowAt& = Row
+            EXIT FUNCTION
+        END IF
+    NEXT Row
+END FUNCTION
+
+FUNCTION ColumnX& (Column AS LONG)
+    ColumnX& = (Column - 1) * (BlockWidth + 1)
+END FUNCTION
+
+FUNCTION RandomInt& (Max AS LONG)
+    'A random whole number from 1 to Max. RND can be exactly 0, but never 1, so
+    '_CEIL(RND * Max) would return 0 once in a while.
+    RandomInt& = INT(RND * Max) + 1
+END FUNCTION
