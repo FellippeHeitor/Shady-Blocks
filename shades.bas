@@ -489,6 +489,7 @@ SUB GenerateNewBlock
 
     'Block's Y coordinate starts offscreen
     Y = -48: PrevY = Y
+    CurrentRow = 12: AlignedWithRow = False
 
     IF DemoMode THEN EXIT SUB
 
@@ -529,7 +530,12 @@ SUB MoveBlock
         'Before moving the block using Increment, check if the movement will
         'cause the block to move to another row. If so, check if such move will
         'cause to block to be put down.
-        IF ConvertYtoRow(Y + Increment) <> ConvertYtoRow(Y) AND NOT AlignedWithRow THEN
+        '
+        'If the block was already aligned, it may have been moved sideways since,
+        'so check for something under it in its current column before going on.
+        IF AlignedWithRow AND BlockIsResting THEN
+            BlockPut = True
+        ELSEIF ConvertYtoRow(Y + Increment) <> ConvertYtoRow(Y) AND NOT AlignedWithRow THEN
             Y = BlockRows(ConvertYtoRow(Y))
             AlignedWithRow = True
         ELSE
@@ -539,13 +545,7 @@ SUB MoveBlock
 
         CurrentRow = ConvertYtoRow(Y)
 
-        IF AlignedWithRow THEN
-            IF CurrentRow > 1 THEN
-                IF Board(CurrentRow - 1, CurrentColumn).State THEN BlockPut = True
-            ELSEIF CurrentRow = 1 THEN
-                BlockPut = True
-            END IF
-        END IF
+        IF AlignedWithRow AND BlockIsResting THEN BlockPut = True
 
         IF BlockPut THEN
             IF GameMode = FILLMODE THEN Score = Score + 5 ELSE Score = Score + 2
@@ -1357,3 +1357,11 @@ FUNCTION TRIM$ (Number)
     TRIM$ = LTRIM$(RTRIM$(STR$(Number)))
 END FUNCTION
 
+FUNCTION BlockIsResting
+    'True if the current block is on the ground or on top of another block
+    IF CurrentRow = 1 THEN
+        BlockIsResting = True
+    ELSE
+        BlockIsResting = Board(CurrentRow - 1, CurrentColumn).State
+    END IF
+END FUNCTION
