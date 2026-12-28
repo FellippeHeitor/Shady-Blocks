@@ -6,7 +6,7 @@ Tested in headless Chrome with QBJS upstream (`8930229`) and the `fix/qb64pe-com
 
 ## What works
 
-Scaled and see-through drawing, keyboard, taps and holds, sound effects, looping music, and scores that survive a reload. It ran at 57 to 60 frames per second, even with the processor slowed 6 times. The save file is byte for byte the one QB64pe writes, in the 1.x layout.
+Scaled and see-through drawing, keyboard, swipes and holds, sound effects, looping music, and scores that survive a reload. It ran at 57 to 60 frames per second, even with the processor slowed 6 times. The save file is byte for byte the one QB64pe writes, in the 1.x layout.
 
 `web/platform.js` adds the two things QBJS lacks: it keeps save files in the browser's storage, and corrects mouse and finger positions when the screen is scaled.
 
@@ -38,4 +38,4 @@ Then open http://localhost:8000. Upstream QBJS needs a newer Node than 22, or `n
 
 ## On a phone
 
-[Play it on qbjs.org](https://qbjs.org/?mode=auto&src=https://raw.githubusercontent.com/FellippeHeitor/Cloned-Shades/v2-trial/trial/shades-trial.zip). Tap a column to move the block there, and hold to speed it up. After changing the trial, run `trial/project.sh` to pack it again.
+[Play it on qbjs.org](https://qbjs.org/?mode=auto&src=https://raw.githubusercontent.com/FellippeHeitor/Cloned-Shades/v2-trial/trial/shades-trial.zip). Swipe sideways to move the block, and hold still to speed it up. After changing the trial, run `trial/project.sh` to pack it again.

@@ -90,17 +90,24 @@ server.listen(0, "127.0.0.1", async () => {
             const s = await peek();
             if (s && s.canvas) {
                 report(s.canvas[1] === 390 && s.canvas[2] === 520, "screen fits the phone", s.canvas.slice(1).join("x"));
-                const cols = [];
-                for (const x of [340, 50, 240, 150]) { await touch("touchStart", x, 300); await wait(120); cols.push((await peek()).col); await touch("touchEnd"); await wait(60); }
-                report(cols.join() === "3,0,2,1", "touch picks the column under the finger", "wanted 3,0,2,1, got " + cols);
+                const newBlock = async () => { for (let i = 0; i < 400 && (await peek()).y > 40; i++) await wait(15); };
+                // Slides the finger in small steps, as a real one does; distances in page pixels
+                const slide = async (from, to, ms = 160) => { for (let i = 1; i <= 10; i++) { await touch("touchMove", from + (to - from) * i / 10, 300); await wait(ms / 10); } await wait(50); };
+                const start = async col => { await newBlock(); const now = (await peek()).col; for (let i = now; i !== col; i += Math.sign(col - i)) await key(col > i ? "ArrowRight" : "ArrowLeft", col > i ? 39 : 37); };
+                await start(0); await touch("touchStart", 340, 300); await wait(100); const t1 = (await peek()).col; await touch("touchEnd"); await wait(60);
+                report(t1 === 0 && (await peek()).col === 0, "a tap elsewhere doesn't move the block", "column " + t1);
+                await start(0); const cols = []; await touch("touchStart", 100, 300);
+                for (const [a, b] of [[100, 165], [165, 290], [290, 380], [380, 315]]) { await slide(a, b); cols.push((await peek()).col); } await touch("touchEnd");
+                report(cols.join() === "1,3,3,2", "swiping moves the block, and back at once from the edge", "wanted 1,3,3,2, got " + cols);
+                await start(0); await touch("touchStart", 100, 300); const w = await peek(); await slide(100, 220, 600); const v = await peek(); await touch("touchEnd");
+                report(v.col === 2 && v.y - w.y < 200, "a slow swipe doesn't speed up the block", `column ${v.col}, moved ${Math.round(v.y - w.y)}`);
                 await shot("phone");
                 // Holding speeds up the block, in its column, until the finger lifts or it lands
-                const newBlock = async () => { for (let i = 0; i < 400 && (await peek()).y > 40; i++) await wait(15); };
-                await newBlock(); const a = await peek(); await touch("touchStart", 50, 300); await touch("touchEnd"); await wait(300); const b = await peek();
+                await start(0); const a = await peek(); await touch("touchStart", 50, 300); await touch("touchEnd"); await wait(300); const b = await peek();
                 report(b.col === 0 && b.y - a.y < 120, "a tap doesn't speed up the block", `moved ${Math.round(b.y - a.y)}`);
-                await newBlock(); await touch("touchStart", 50, 300); await wait(320); await touch("touchMove", 340, 330); await wait(200); const h = await peek();
+                await start(0); await touch("touchStart", 50, 300); await wait(320); await touch("touchMove", 80, 330); await wait(200); const h = await peek();
                 await touch("touchEnd"); await wait(60); const f = await peek(); await wait(300); const g = await peek();
-                report(h.col === 0 && h.y > 180, "holding speeds up the block, in its column", `column ${h.col}, y ${Math.round(h.y)}`);
+                report(h.col === 0 && h.y > 180, "holding speeds up the block, even if the finger drifts", `column ${h.col}, y ${Math.round(h.y)}`);
                 report(g.y - f.y < 120 && g.score === f.score, "letting go slows it down again", `moved ${Math.round(g.y - f.y)}`);
                 await newBlock(); const c = await peek(); await touch("touchStart", 240, 300); let d = c; for (let i = 0; i < 100 && d.score === c.score; i++) { await wait(20); d = await peek(); }
                 await wait(600); const e = await peek(); await touch("touchEnd");
