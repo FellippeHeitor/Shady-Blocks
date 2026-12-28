@@ -19,6 +19,9 @@
 OPTION _EXPLICIT
 $EXEICON:'./assets/shades.ico'
 
+'It is compiled with QB64pe for the desktop and with QBJS for the browser, which lacks a
+'few things: those are between $IF WIN, $IF MAC or $IF LINUX and $END IF. See web/README.md.
+'
 'Source layout:
 '  shades.bas        this file: startup and main loop
 '  src/types.bi      constants, types and shared variables
@@ -37,11 +40,15 @@ SetupScreen
 SetupModes
 LoadSettings
 NextPalette
-IF INSTR(_OS$, "WIN") THEN MakeIcon
+$IF WIN THEN
+    MakeIcon
+$END IF
 
 PrepareIntro
 UpdateScreen
-IF INSTR(_OS$, "WIN") THEN _SCREENMOVE _MIDDLE
+$IF WIN THEN
+    _SCREENMOVE _MIDDLE
+$END IF
 LoadSounds
 MakeTips
 NextShade = RandomInt&(3)
@@ -56,9 +63,11 @@ LOOP
 SaveSettings
 SYSTEM
 
-'The settings could not be written (read-only folder, for example): carry on
-SaveFailed:
-RESUME NEXT
+$IF WIN OR MAC OR LINUX THEN
+    'The settings could not be written (read-only folder, for example): carry on
+    SaveFailed:
+    RESUME NEXT
+$END IF
 
 'Colors, from the lightest shade to the darkest
 Greens:

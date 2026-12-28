@@ -6,13 +6,25 @@
 'finally ScoreLine and RemoveLine while there is a FullLine.
 
 SUB ResetGame
-    ERASE Board
+    ClearBoard
     Score = 0
     TotalMerges = 0
     TotalLines = 0
     GameOver = False
     BlockPut = True 'no falling block yet
     NextShade = RandomInt(3)
+END SUB
+
+SUB ClearBoard
+    'Not ERASE, which QBJS ignores
+    DIM Row AS LONG, Column AS LONG
+
+    FOR Row = 1 TO Rows
+        FOR Column = 1 TO Columns
+            Board(Row, Column).State = False
+            Board(Row, Column).Shade = 0
+        NEXT Column
+    NEXT Row
 END SUB
 
 SUB StartBlock

@@ -7,13 +7,14 @@ SUB ChooseSaveFile
     DIM Folder AS STRING
 
     SaveFile = "shades.dat"
-    IF INSTR(_OS$, "MACOSX") = 0 OR _FILEEXISTS("../Info.plist") = 0 THEN EXIT SUB
-
-    Folder = ENVIRON$("HOME") + "/Library/Application Support/Cloned Shades"
-    ON ERROR GOTO SaveFailed
-    IF _DIREXISTS(Folder) = 0 THEN MKDIR Folder
-    ON ERROR GOTO 0
-    SaveFile = Folder + "/shades.dat"
+    $IF MAC THEN
+        IF _FILEEXISTS("../Info.plist") = 0 THEN EXIT SUB
+        Folder = ENVIRON$("HOME") + "/Library/Application Support/Cloned Shades"
+        ON ERROR GOTO SaveFailed
+        IF _DIREXISTS(Folder) = 0 THEN MKDIR Folder
+        ON ERROR GOTO 0
+        SaveFile = Folder + "/shades.dat"
+    $END IF
 END SUB
 
 SUB LoadSettings
@@ -51,12 +52,16 @@ END SUB
 SUB SaveSettings
     DIM FileNum AS LONG
 
-    ON ERROR GOTO SaveFailed
+    $IF WIN OR MAC OR LINUX THEN
+        ON ERROR GOTO SaveFailed
+    $END IF
     FileNum = FREEFILE
     OPEN SaveFile FOR BINARY AS #FileNum
     PUT #FileNum, , Settings
     CLOSE #FileNum
-    ON ERROR GOTO 0
+    $IF WIN OR MAC OR LINUX THEN
+        ON ERROR GOTO 0
+    $END IF
 END SUB
 
 FUNCTION Highscore& (Mode AS LONG)

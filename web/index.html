@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>Cloned Shades 2.0 trial</title>
+    <title>Cloned Shades</title>
     <link rel="stylesheet" href="qbjs.css">
     <style>
         html, body { margin: 0; height: 100%; overflow: hidden; background: #222; overscroll-behavior: none; }
@@ -26,7 +26,7 @@
         // Browsers only allow sound after a click or tap, so the game waits for one
         async function startProgram() {
             document.getElementById("start").remove();
-            Platform.fitScreen();
+            await Platform.start();
             await __qbjs_run();
         }
     </script>

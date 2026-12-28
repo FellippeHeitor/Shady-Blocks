@@ -3,7 +3,7 @@
 const Platform = window.ShadesPlatform || (function () { // only once, even if the program is run again
     // Files the game saves. QBJS keeps files in memory only, so they are copied to
     // localStorage whenever one is closed, and restored before the program starts.
-    const SAVED = ["trial.dat"];
+    const SAVED = ["shades.dat"];
     const vfs = GX.vfs();
     const find = name => vfs.getNode(name, GX.vfsCwd());
 
@@ -32,11 +32,30 @@ const Platform = window.ShadesPlatform || (function () { // only once, even if t
         return SAVED.includes(name) ? (find(name) ? -1 : 0) : exists.apply(QB, arguments);
     };
 
-    // QBJS gives mouse and finger positions in page pixels: convert them to the game's
-    for (const [name, full, shown] of [["func__MouseX", "width", "clientWidth"], ["func__MouseY", "height", "clientHeight"]]) {
-        const position = QB[name];
-        QB[name] = () => Math.floor(position.call(QB) * GX.canvas()[full] / GX.canvas()[shown]);
+    // QBJS only knows where the mouse or finger is now, in page pixels, so a tap can come
+    // and go between two frames. Keep every press and release in a queue, as QB64 does,
+    // with positions in the game's pixels.
+    let queue = [], now = { x: 0, y: 0, down: 0 }, last = now;
+    function pointer(event, down) {
+        const canvas = GX.canvas(), at = event.changedTouches ? event.changedTouches[0] : event;
+        if (!canvas || (event.target !== canvas && down === -1)) return;
+        const area = canvas.getBoundingClientRect();
+        const next = {
+            x: Math.floor((at.clientX - area.left) * canvas.width / area.width),
+            y: Math.floor((at.clientY - area.top) * canvas.height / area.height),
+            down: down === undefined ? last.down : down
+        };
+        // Moves in a row count as one
+        if (queue.length > 1 && down === undefined && queue[queue.length - 1].move) queue.pop();
+        next.move = down === undefined;
+        queue.push(last = next);
     }
+    for (const [type, down] of [["mousedown", -1], ["mousemove"], ["mouseup", 0], ["touchstart", -1], ["touchmove"], ["touchend", 0], ["touchcancel", 0]])
+        addEventListener(type, event => { if (!event.button) pointer(event, down); }, { capture: true, passive: true });
+    QB.func__MouseInput = () => { if (!queue.length) return 0; now = queue.shift(); return -1; };
+    QB.func__MouseX = () => now.x;
+    QB.func__MouseY = () => now.y;
+    QB.func__MouseButton = button => button === 1 ? now.down : 0;
 
     // Holding a finger down is a move in the game: no menu, magnifier or text selection
     addEventListener("contextmenu", event => event.preventDefault());
@@ -59,5 +78,10 @@ const Platform = window.ShadesPlatform || (function () { // only once, even if t
         fitScreen();
         return result;
     };
-    return window.ShadesPlatform = { fitScreen };
+    // Text drawn before its font has arrived would use another one
+    async function start() {
+        fitScreen();
+        await Promise.all(["16px dosvga", "8px dosvga8"].map(font => document.fonts.load(font).catch(() => {})));
+    }
+    return window.ShadesPlatform = { start };
 })();

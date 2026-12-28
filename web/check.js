@@ -1,0 +1,144 @@
+#!/usr/bin/env node
+// Plays the browser build in headless Chrome and reports what works. Takes about 40 seconds.
+//   node web/check.js <folder made by build.js> [screenshot folder]
+// Set CHROME to the browser if it isn't found.
+"use strict";
+const http = require("http"), fs = require("fs"), path = require("path"), os = require("os");
+const { spawn } = require("child_process");
+const [dir, shots] = process.argv.slice(2);
+const chromePath = [process.env.CHROME, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/usr/bin/google-chrome", "/usr/bin/chromium"].find(p => p && fs.existsSync(p));
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".woff2": "font/woff2", ".ogg": "audio/ogg" };
+const S = { INMENU: 1, COUNTDOWN: 2, SPAWNING: 3, FALLING: 4, MERGING: 5, CLEARING: 6, ENDSCREEN: 7 }; // as in src/types.bi
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let failed = 0;
+function report(ok, name, detail) { if (!ok) failed++; console.log((ok ? "PASS  " : "FAIL  ") + name + (detail === undefined ? "" : "  (" + detail + ")")); }
+
+// One page in its own Chrome, with a server for the build
+async function openPage(name, width, height, mobile) {
+    const server = http.createServer((req, res) => {
+        const file = path.join(dir, decodeURIComponent(req.url.split("?")[0]).slice(1) || "index.html");
+        if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
+        res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" });
+        // The program's variables are private: let the check read and change them
+        if (path.basename(file) === "program.js") res.end(fs.readFileSync(file, "utf8").replace(/^(.*shared variables:.*)$/m, "$1 window.__in = code => eval(code);"));
+        else fs.createReadStream(file).pipe(res);
+    });
+    await new Promise(r => server.listen(0, "127.0.0.1", r));
+    const profile = fs.mkdtempSync(path.join(os.tmpdir(), "shades-web-"));
+    // The normal autoplay rule stays on: sound must work from the first click alone
+    const chrome = spawn(chromePath, ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + profile, "--mute-audio", "--no-first-run", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+    const wsUrl = await new Promise(r => { let b = ""; chrome.stderr.on("data", d => { b += d; const m = b.match(/listening on (ws:\S+)/); if (m) r(m[1]); }); });
+    const list = await (await fetch("http://127.0.0.1:" + new URL(wsUrl).port + "/json/list")).json();
+    const ws = new WebSocket(list.find(t => t.type === "page").webSocketDebuggerUrl);
+    await new Promise(r => ws.onopen = r);
+    let id = 0; const pending = new Map(), errors = [];
+    ws.onmessage = ev => {
+        const m = JSON.parse(ev.data);
+        if (m.id) { pending.get(m.id)(m.result || {}); pending.delete(m.id); }
+        if (m.method === "Runtime.exceptionThrown") { const d = m.params.exceptionDetails; errors.push((d.exception && d.exception.description) || d.text); }
+        if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") errors.push(m.params.args.map(a => a.value || a.description).join(" "));
+    };
+    const send = (method, params = {}) => new Promise(r => { pending.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+    const run = async e => { const r = await send("Runtime.evaluate", { expression: e, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text); return r.result.value; };
+    const mouse = (type, x, y) => send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", buttons: type === "mousePressed" ? 1 : 0, clickCount: 1 });
+    const page = {
+        errors, send, run,
+        inside: code => run(`__in(${JSON.stringify(code)})`),
+        // Waits for a condition inside the program, and tells if it came true
+        until: async (code, ms = 4000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(20)) if (await run(`window.__in ? __in(${JSON.stringify(code)}) : false`)) return true; return false; },
+        click: async (x, y) => { await mouse("mouseMoved", x, y); await wait(80); await mouse("mousePressed", x, y); await wait(80); await mouse("mouseReleased", x, y); await wait(80); },
+        move: (x, y) => mouse("mouseMoved", x, y),
+        touch: (type, x, y) => send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] }),
+        key: async (k, code) => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: k, code: k, windowsVirtualKeyCode: code }); await wait(80); },
+        shot: async n => { if (!shots) return; fs.mkdirSync(shots, { recursive: true }); const r = await send("Page.captureScreenshot"); fs.writeFileSync(path.join(shots, n + ".png"), Buffer.from(r.data, "base64")); },
+        open: async () => { await send("Page.navigate", { url: "http://127.0.0.1:" + server.address().port + "/index.html" }); await wait(600); },
+        // An item's middle, in page pixels
+        item: async i => run(`(() => { const c = GX.canvas(), r = c.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * (100 - Math.floor(16 * (__in("MenuSize") + 1) / 2) + 16 * ${i} + 8) / 200]; })()`),
+        close: async () => { chrome.kill(); server.close(); await wait(300); fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); }
+    };
+    await send("Runtime.enable"); await send("Page.enable");
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: "window.__played = []; window.__heard = {}; const p = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { __played.push(this); this.addEventListener('playing', () => __heard[this.src.split('/').pop()] = 1); return p.apply(this, arguments); };" });
+    await send("Emulation.setDeviceMetricsOverride", { width, height, mobile, deviceScaleFactor: mobile ? 3 : 1 });
+    if (mobile) await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+    return page;
+}
+const played = page => page.run("__played.map(a => ({ name: a.src.split('/').pop(), at: a.currentTime, loop: a.loop, paused: a.paused, error: a.error && a.error.message }))");
+
+async function desktop() {
+    const p = await openPage("desktop", 600, 800, false);
+    try {
+        await p.open(); await p.click(300, 400);
+        report(await p.until("State === " + S.MERGING), "the intro plays after a click");
+        report(await p.until("State === " + S.INMENU, 8000), "and the main menu opens"); await wait(300); await p.shot("menu");
+        report(await p.run("[...document.fonts].filter(f => /dosvga/.test(f.family) && f.status === 'loaded').length") === 2, "both fonts are loaded");
+        report(await p.inside("MenuSize") === 5, "there is no Quit in the browser");
+        await p.key("Escape", 27); report(await p.inside("CurrentMenu") === 1 && await p.inside("MenuChoice") === 3, "ESC does nothing in the main menu");
+        await wait(3200); await p.shot("tip");
+        // Mouse in the menus
+        await p.move(...await p.item(5)); await wait(150); report(await p.inside("MenuChoice") === 5, "pointing at an item selects it");
+        await p.click(...await p.item(5)); report(await p.until("CurrentMenu === 3"), "clicking opens the settings"); await p.shot("settings");
+        await p.click(...await p.item(3)); await p.key("ArrowDown", 40);
+        report(await p.inside("Settings.ColorMode") === 1 && await p.inside("MenuChoice") === 5, "settings change, and unavailable items are skipped", `color ${await p.inside("Settings.ColorMode")}, item ${await p.inside("MenuChoice")}`);
+        await p.key("Enter", 13); await wait(100); await p.key("Enter", 13); await p.key("ArrowDown", 40); await p.key("Enter", 13);
+        report(await p.until("State === " + S.COUNTDOWN), "a game starts with the keyboard"); await wait(200); await p.shot("countdown");
+        const began = Date.now(); await p.until("State === " + S.FALLING); report(await p.inside("GameMode") === 2, "in the chosen mode");
+        // Normal: 5 pixels per tick, but stopping at each row makes that 65 pixels in 14 ticks, 60 a second
+        await p.inside("CurrentColumn = 1; 0"); const y1 = await p.inside("[Y, performance.now()]"); await wait(1000); const y2 = await p.inside("[Y, performance.now()]"); const speed = (y2[0] - y1[0]) / (y2[1] - y1[1]) * 1000;
+        report(speed > 260 && speed < 300, "the block falls at the right speed", Math.round(speed) + " pixels per second, wanted 279"); await p.shot("falling");
+        await p.until("State === " + S.FALLING + " && Y < 200"); await p.inside("CurrentColumn = 2; 0");
+        await p.key("ArrowLeft", 37); const left = await p.inside("CurrentColumn"); await p.key("ArrowRight", 39); await p.key("ArrowRight", 39);
+        report(left === 1 && await p.inside("CurrentColumn") === 3, "arrow keys move it", `column ${left}, then ${await p.inside("CurrentColumn")}`);
+        const score = await p.inside("Score"); await p.key("ArrowDown", 40); report(await p.until("Score > " + score, 700), "Down drops it");
+        // Pause
+        await p.until("State === " + S.FALLING + " && !BlockPut && Y < 200"); await p.key("Escape", 27); await p.until("CurrentMenu === 5"); const yp = await p.inside("Y"); await wait(400);
+        report(await p.inside("CurrentMenu") === 5 && await p.inside("Y") === yp && !(await played(p)).some(a => a.loop && !a.paused), "ESC pauses the game and the song"); await p.shot("pause");
+        await p.key("ArrowDown", 40); await p.key("Enter", 13); report(await p.until(`State === ${S.FALLING} && Y > ${yp}`), "and it can go on");
+        // Merges and lines, with a board made for them
+        await p.until("State === " + S.FALLING + " && Y < 300");
+        const cell = "((r, c, s) => { const b = QB.arrayValue(Board, [r, c]).value; b.State = s ? -1 : 0; b.Shade = s; })";
+        await p.inside(`for (let r = 1; r <= 12; r++) for (let c = 1; c <= 4; c++) ${cell}(r, c, 0); for (const [c, s] of [[1, 3], [2, 3], [3, 3], [4, 2]]) ${cell}(1, c, s); CurrentColumn = 4; CurrentShade = 2; FallSpeed = 64; 0`);
+        const lines = await p.inside("TotalLines"); report(await p.until("State === " + S.MERGING), "blocks merge"); await wait(200); await p.shot("merging");
+        report(await p.until("State === " + S.CLEARING), "into a full line"); await wait(200); await p.shot("clearing");
+        report(await p.until("TotalLines > " + lines) && await p.inside("QB.arrayValue(Board, [1, 1]).value.State") === 0, "which is cleared");
+        // Danger, game over and the saved score
+        await p.until("State === " + S.FALLING);
+        await p.inside(`for (let r = 1; r <= 11; r++) ${cell}(r, 1, r % 2 + 3); CurrentColumn = 2; FallSpeed = 64; 0`);
+        report(await p.until("InDanger !== 0"), "a high pile is dangerous"); await wait(250); await p.shot("danger");
+        await p.until("State === " + S.FALLING); await p.inside("CurrentColumn = 1; 0");
+        report(await p.until("State === " + S.ENDSCREEN, 8000), "the game ends when it reaches the top"); await wait(500); await p.shot("end");
+        const best = await p.inside("Score"); await p.click(300, 400); report(await p.until("State === " + S.INMENU), "a click leaves the end screen");
+        const sounds = await played(p), names = await p.run("Object.keys(__heard)"), heard = n => names.some(a => a.startsWith(n));
+        for (const n of ["Water_Prelude", "Crowd_Hammer", "quick", "drop", "water2", "line", "alarm", "gameover"]) if (!heard(n)) report(false, n + " was played");
+        report(sounds.every(a => !a.error), "songs and sounds play", sounds.length + " played");
+        await p.open(); await p.click(300, 400); await p.until("State === " + S.INMENU, 9000);
+        report(best > 0 && await p.inside("Settings.HighscoreNORMAL") === best && await p.inside("Settings.ColorMode") === 1, "score and settings survive a reload", best);
+        report(!p.errors.length, "no page errors on the desktop", p.errors.length ? p.errors.join(" | ").slice(0, 500) : undefined);
+    } finally { await p.close(); }
+}
+
+async function phone(alone) {
+    const p = await openPage("phone", 390, 844, true);
+    try {
+        await p.open(); await p.touch("touchStart", 195, 400); await p.touch("touchEnd");
+        report(await p.until("State === " + S.INMENU, 9000), "phone: starts from a tap");
+        const size = await p.run("[GX.canvas().clientWidth, GX.canvas().clientHeight].join('x')"); report(size === "390x520", "phone: the screen fits", size);
+        await wait(300); await p.shot("phone-menu");
+        const tap = async (x, y) => { await p.touch("touchStart", x, y); await wait(70); await p.touch("touchEnd"); await wait(120); };
+        await tap(...await p.item(3)); report(await p.until("CurrentMenu === 2"), "phone: a tap chooses a menu item");
+        await tap(...await p.item(2)); report(await p.until("State === " + S.FALLING, 5000), "phone: and starts a game", await p.inside("[State, CurrentMenu, MenuChoice].join()")); await p.shot("phone-game");
+        /*TOUCH*/
+        // How fast it goes is measured alone, once the desktop checks are over
+        await alone;
+        for (const rate of [1, 4, 6]) {
+            await p.send("Emulation.setCPUThrottlingRate", { rate }); await wait(200);
+            const fps = await p.run("new Promise(r => { let n = 0; const o = QB.sub__Display; QB.sub__Display = function () { n++; return o.apply(QB, arguments); }; setTimeout(() => { QB.sub__Display = o; r(n / 2); }, 2000); })");
+            report(fps > 40, `phone: speed with the processor ${rate}x slower`, fps.toFixed(0) + " frames per second");
+        }
+        report(!p.errors.length, "no page errors on the phone", p.errors.length ? p.errors.join(" | ").slice(0, 500) : undefined);
+    } finally { await p.close(); }
+}
+
+setTimeout(() => { console.log("FAIL  timed out"); process.exit(1); }, 100000).unref();
+const desk = desktop();
+Promise.all([desk, phone(desk.catch(() => {}))]).then(() => process.exit(failed ? 1 : 0), e => { console.log("FAIL  " + e.stack); process.exit(1); });

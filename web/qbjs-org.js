@@ -9,6 +9,10 @@ if (!window.ShadesPage) {
         "#gx-canvas { position: fixed !important; left: 0; right: 0; top: 0; margin: 0 auto !important; border: 0 !important;" +
         " max-width: none !important; max-height: none !important; z-index: 1000; touch-action: none; }";
     document.head.appendChild(style);
+    // The long songs are played while they download, from the 1.1 release's files
+    const SONGS = "https://raw.githubusercontent.com/FellippeHeitor/Cloned-Shades/9d90e42b061ce63b7bf25d2dbd61c02c2929bf5e/";
+    const open = QB.func__SndOpen;
+    QB.func__SndOpen = name => open.call(QB, /Water_Prelude|Crowd_Hammer|Upbeat_Forever/.test(name) ? SONGS + name : name);
     // The game starts by itself there, but browsers only allow sound after a tap
     const blocked = new Set(), play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function () {

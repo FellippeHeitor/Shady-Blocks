@@ -8,12 +8,12 @@ SUB SetupScreen
 
     WindowWidth = 600
     WindowHeight = 800
-    IF INSTR(_OS$, "WIN") THEN
+    $IF WIN THEN
         IF _HEIGHT(_SCREENIMAGE) < 900 THEN
             WindowHeight = _HEIGHT(_SCREENIMAGE) - 150
             WindowWidth = WindowHeight * .75
         END IF
-    END IF
+    $END IF
 
     InfoScreen = _NEWIMAGE(300, 400, 32)
     OverlayGraphics = _NEWIMAGE(150, 200, 32)
@@ -22,12 +22,17 @@ SUB SetupScreen
 
     BackgroundColor = _RGB32(170, 170, 170)
     BgImage = _LOADIMAGE("assets/bg.png", 32)
-    IF BgImage < -1 THEN _DONTBLEND BgImage
 
     SCREEN MainScreen
     _TITLE "Cloned Shades"
-    IF BgImage < -1 THEN _PUTIMAGE , BgImage, MainScreen
+    IF ImageLoaded&(BgImage) THEN _PUTIMAGE , BgImage, MainScreen
 END SUB
+
+FUNCTION ImageLoaded& (Image AS LONG)
+    'Images have negative numbers in QB64pe and positive ones in QBJS
+    ImageLoaded& = False
+    IF Image <> 0 AND Image <> -1 THEN ImageLoaded& = True
+END FUNCTION
 
 SUB UpdateScreen
     DIM Middle AS LONG, Opening AS LONG
@@ -83,7 +88,7 @@ END FUNCTION
 
 SUB DrawBackground (x1 AS LONG, y1 AS LONG, x2 AS LONG, y2 AS LONG)
     'Erases part of the game screen
-    IF BgImage < -1 THEN
+    IF ImageLoaded&(BgImage) THEN
         _PUTIMAGE (x1, y1)-(x2, y2), BgImage, GameScreen, (x1, y1)-(x2, y2)
     ELSE
         LINE (x1, y1)-(x2, y2), BackgroundColor, BF
@@ -280,7 +285,7 @@ END SUB
 
 FUNCTION MenuItemY& (Item AS LONG)
     'Where an item is in OverlayGraphics
-    MenuItemY& = _HEIGHT(OverlayGraphics) \ 2 - MenuItemHeight * (MenuSize + 1) \ 2 + MenuItemHeight * Item
+    MenuItemY& = _HEIGHT(OverlayGraphics) / 2 - (MenuSize + 1) * MenuItemHeight / 2 + MenuItemHeight * Item
 END FUNCTION
 
 SUB DrawMenu
@@ -367,7 +372,9 @@ SUB MakeIcon
     FOR i = 1 TO DARKEST
         LINE (0, i * (IconSize / 5) - (IconSize / 5))-(IconSize, i * (IconSize / 5)), Shade&(i), BF
     NEXT i
-    _ICON Icon
+    $IF WIN THEN
+        _ICON Icon
+    $END IF
     _FREEIMAGE Icon
     _DEST PreviousDest
 END SUB
