@@ -132,6 +132,7 @@ const Platform = window.ShadesPlatform || (function () { // only once, even if t
         const scale = Math.min(innerWidth / canvas.width, innerHeight / canvas.height);
         canvas.style.width = Math.floor(canvas.width * scale) + "px";
         canvas.style.height = Math.floor(canvas.height * scale) + "px";
+        paintPage();
     }
     addEventListener("resize", fitScreen);
     const screen = QB.sub_Screen; // SCREEN can change the shape
@@ -140,10 +141,24 @@ const Platform = window.ShadesPlatform || (function () { // only once, even if t
         fitScreen();
         return result;
     };
-    // Text drawn before its font has arrived would use another one
-    async function start() {
-        fitScreen();
-        await Promise.all(["16px dosvga", "8px dosvga8"].map(font => document.fonts.load(font).catch(() => {})));
+    // The page around the game: the sky above it, the ground below, and whatever covers the
+    // whole screen, such as the shadow behind a menu
+    const css = color => `rgba(${QB.func__Red32(color)}, ${QB.func__Green32(color)}, ${QB.func__Blue32(color)}, ${QB.func__Alpha32(color) / 255})`;
+    let colors = null, covers = [], painted = "";
+    const cover = color => { covers.push(css(color)); };
+    function paintCovers() {
+        if (covers.join() !== painted) { painted = covers.join(); paintPage(); }
+        covers = [];
     }
-    return window.ShadesPlatform = { start, effectsPlayed: 0 };
+    function paintPage(newColors) {
+        if (newColors) colors = newColors.map(css);
+        const canvas = GX.canvas();
+        if (!colors || !canvas) return;
+        const { top, height } = canvas.getBoundingClientRect(), [high, low, ground] = colors;
+        const layers = painted ? painted.match(/rgba\(.*?\)/g).reverse().map(c => `linear-gradient(${c}, ${c})`) : [];
+        layers.push(`linear-gradient(${high} ${top}px, ${low} ${top + height * .8}px, ${ground} ${top + height * .97}px)`);
+        document.documentElement.style.background = ground;
+        (document.getElementById("shades-page") || document.body).style.background = layers.join(", ");
+    }
+    return window.ShadesPlatform = { start: fitScreen, paintPage, cover, paintCovers, effectsPlayed: 0 };
 })();

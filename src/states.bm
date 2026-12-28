@@ -92,7 +92,8 @@ END SUB
 SUB StartGame (Mode AS LONG)
     GameMode = Mode
     ResetGame
-    PreviousScore = -1
+    BlocksLanded = 0
+    ShownScore = 0
     StopSong ZENSONG 'the menu's
     SetState COUNTDOWN
     TickCountdown
@@ -173,7 +174,11 @@ SUB MoveBlock
     Distance = FallSpeed
     IF HeldTicks >= HoldTicks AND Distance < HoldSpeed THEN Distance = HoldSpeed
     Result = StepBlock&(Distance)
-    IF Result <> BLOCKFALLING THEN PlayDrop
+    IF Result <> BLOCKFALLING THEN
+        BlocksLanded = BlocksLanded + 1
+        PlayDrop
+        BlockLandedEffect
+    END IF
     IF Result = BLOCKTOPPEDOUT THEN
         GameOver = True
         AfterLanding
@@ -189,12 +194,16 @@ END SUB
 
 SUB StartMerge
     'Merges the block that landed with the one below, or goes on to the lines
+    DIM Before AS LONG
+
     IF CanMerge& = False THEN
         IF InGame THEN KeepLastKey ELSE ForgetKeys
         ClearNextLine
         EXIT SUB
     END IF
+    Before = Score
     ScoreMerge
+    MergeEffect Score - Before
     IF Modes(GameMode).AvoidMerges THEN
         PlaySound ShockSound
     ELSEIF InGame THEN
@@ -216,6 +225,8 @@ END SUB
 
 SUB ClearNextLine
     'Clears a full line, or ends the turn
+    DIM Before AS LONG
+
     ClearingRow = FullLine&
     IF ClearingRow = 0 THEN
         IF InGame = False THEN
@@ -227,7 +238,9 @@ SUB ClearNextLine
         END IF
         EXIT SUB
     END IF
+    Before = Score
     ScoreLine
+    LineEffect Score - Before
     IF Modes(GameMode).AvoidMerges THEN
         PlaySound ShockSound
     ELSEIF InGame THEN
@@ -243,6 +256,7 @@ SUB TickLine
         EXIT SUB
     END IF
     RemoveLine ClearingRow
+    SettleEffect
     PlayDrop
     ClearNextLine
 END SUB
@@ -281,6 +295,8 @@ SUB EndGame
     GameOver = False
     IF Modes(GameMode).AvoidMerges THEN PlaySound LineSound ELSE PlaySound GameOverSound
     AddPoints FillBonus&
+    NewBest = False
+    IF Score > Highscore&(GameMode) THEN NewBest = True
     KeepHighscore GameMode, Score
     SaveSettings
     SetState ENDSCREEN
@@ -288,7 +304,7 @@ SUB EndGame
 END SUB
 
 SUB TickEndScreen
-    'The message opens up, and then waits for ENTER or a click
+    'The card slides up, and then waits for ENTER or a click
     DIM k AS STRING
 
     IF StateTicks <= EndScreenSteps THEN
@@ -308,93 +324,77 @@ END SUB
 
 SUB GoToMainMenu
     _KEYCLEAR 'Clears keyboard buffer to avoid unwanted ESCs - Thanks, Steve.
-    NextPalette
     PlaySong ZENSONG, MENUVOLUME
     BarFrames = 0
-    OpenMenu MAINMENU, 3
+    OpenMenu MAINMENU, 1
 END SUB
 
 SUB OpenMenu (WhichMenu AS LONG, FirstChoice AS LONG)
     'Shows a menu over the board, with blocks falling behind it unless it's a pause
-    IF InGame = False THEN
-        PaletteStart = Seconds#
-        IF State <> INMENU OR CurrentMenu = PAUSEMENU THEN 'the board of the intro or of a game
-            ClearBoard
-            BlockPut = True
-        END IF
+    IF InGame = False AND (State <> INMENU OR CurrentMenu = PAUSEMENU) THEN
+        'The board of the intro or of a game
+        ClearBoard
+        BlockPut = True
     END IF
     CurrentMenu = WhichMenu
     FillMenu
     MenuChoice = FirstChoice
-    ChoiceStart = Seconds#
     ForgetMouse
     SetState INMENU
     TickMenu
 END SUB
 
 SUB FillMenu
-    'The items of CurrentMenu
-    DIM i AS LONG
-
+    'The title and the items of CurrentMenu
     MenuSize = 0
-    FOR i = 1 TO MaxMenuItems
-        MenuInfo(i) = ""
-    NEXT i
-
     SELECT CASE CurrentMenu
         CASE MAINMENU
-            AddItem "Shady Blocks", False
-            AddItem " ", False
-            AddItem "Classic Mode", True
-            MenuInfo(3) = BestText$(BestOf&(ZENMODE, FLASHMODE))
-            AddItem "Fill Mode", True
-            MenuInfo(4) = BestText$(Highscore&(FILLMODE))
-            AddItem "Settings", True
-            IF InBrowser& = False THEN
-                AddItem " ", False
-                AddItem "Quit", True
-            END IF
+            MenuTitle = "" 'the logo
+            AddItem "Classic", "Merge equal blocks, line up four", BestOf&(ZENMODE, FLASHMODE)
+            AddItem "Fill", "Fill the board without merging", Highscore&(FILLMODE)
+            AddItem "Settings", "Sound, music and colors", 0
+            IF InBrowser& = False THEN AddItem "Quit", "See you soon", 0
         CASE SKILLMENU
-            AddItem "SKILLS", False
-            AddItem "Zen", True
-            MenuInfo(2) = BestText$(Highscore&(ZENMODE))
-            AddItem "Normal", True
-            MenuInfo(3) = BestText$(Highscore&(NORMALMODE))
-            AddItem "Flash", True
-            MenuInfo(4) = BestText$(Highscore&(FLASHMODE))
-            AddItem " ", False
-            AddItem "Go back", True
+            MenuTitle = "Classic"
+            AddItem "Zen", "Slow and quiet", Highscore&(ZENMODE)
+            AddItem "Normal", "Think a little faster", Highscore&(NORMALMODE)
+            AddItem "Flash", "Can you believe your eyes?", Highscore&(FLASHMODE)
+            AddItem "Back", "", 0
         CASE SETTINGSMENU
-            IF Settings.SoundOn THEN AddItem "Sound: ON", True ELSE AddItem "Sound: OFF", True
-            IF Settings.MusicOn THEN AddItem "Music: ON", True ELSE AddItem "Music: OFF", True
+            MenuTitle = "Settings"
+            IF Settings.SoundOn THEN AddItem "Sound: on", "", 0 ELSE AddItem "Sound: off", "", 0
+            IF Settings.MusicOn THEN AddItem "Music: on", "", 0 ELSE AddItem "Music: off", "", 0
             SELECT CASE Settings.ColorMode
-                CASE 1: AddItem "Color: GREEN", True
-                CASE 2: AddItem "Color: ORANGE", True
-                CASE 3: AddItem "Color: BLUE", True
-                CASE 4: AddItem "Color: PINK", True
-                CASE ELSE: AddItem "Color: AUTO", True
+                CASE 1: AddItem "Colors: Aurora", "", 0
+                CASE 2: AddItem "Colors: Ember", "", 0
+                CASE 3: AddItem "Colors: Ocean", "", 0
+                CASE 4: AddItem "Colors: Blossom", "", 0
+                CASE ELSE: AddItem "Colors: Dusk", "", 0
             END SELECT
-            AddItem "Reset Highscores", BestOf&(ZENMODE, FILLMODE)
-            MenuInfo(4) = "Can't be undone."
-            AddItem "Return", True
+            AddItem "Reset highscores", "This can't be undone", 0
+            IF BestOf&(ZENMODE, FILLMODE) = 0 THEN MenuAvailable(MenuSize) = False
+            AddItem "Back", "", 0
         CASE RESETMENU
-            AddItem "Reset", True
-            AddItem "Cancel", True
+            MenuTitle = "Reset highscores?"
+            AddItem "Reset", "All of them go back to zero", 0
+            AddItem "Cancel", "", 0
         CASE PAUSEMENU
-            AddItem "Quit", True
-            AddItem "Resume", True
+            MenuTitle = "Paused"
+            AddItem "Resume", "", 0
+            AddItem "Quit", "This game will be lost", 0
     END SELECT
 END SUB
 
-SUB AddItem (Text AS STRING, Available AS LONG)
-    'Titles, spaces and items that make no sense now are not available
+SUB AddItem (Text AS STRING, Info AS STRING, Best AS LONG)
     MenuSize = MenuSize + 1
     MenuText(MenuSize) = Text
-    MenuAvailable(MenuSize) = Available
+    MenuInfo(MenuSize) = Info
+    MenuBest(MenuSize) = BestText$(Best)
+    MenuAvailable(MenuSize) = True
 END SUB
 
 FUNCTION BestText$ (Best AS LONG)
-    IF Best > 0 THEN BestText$ = "Best: " + TRIM$(Best) ELSE BestText$ = ""
+    IF Best > 0 THEN BestText$ = "Best " + TRIM$(Best) ELSE BestText$ = ""
 END FUNCTION
 
 SUB TickMenu
@@ -407,18 +407,16 @@ SUB TickMenu
                 DO
                     MenuChoice = MenuChoice MOD MenuSize + 1
                 LOOP WHILE MenuAvailable(MenuChoice) = 0
-                ChoiceStart = Seconds#
             CASE ArrowKey$("H")
                 DO
                     MenuChoice = (MenuChoice + MenuSize - 2) MOD MenuSize + 1
                 LOOP WHILE MenuAvailable(MenuChoice) = 0
-                ChoiceStart = Seconds#
             CASE CHR$(13)
                 ChooseItem MenuChoice
                 EXIT SUB
-            CASE CHR$(27) 'ESC chooses the last one: quit, go back or resume
+            CASE CHR$(27) 'ESC resumes the game, or chooses the last one: quit or go back
                 IF CurrentMenu <> MAINMENU OR InBrowser& = False THEN
-                    ChooseItem MenuSize
+                    IF CurrentMenu = PAUSEMENU THEN ChooseItem 1 ELSE ChooseItem MenuSize
                     EXIT SUB
                 END IF
         END SELECT
@@ -426,10 +424,6 @@ SUB TickMenu
     StateTicks = StateTicks + 1
 
     IF InGame = False THEN
-        IF Elapsed#(PaletteStart) >= PaletteTime THEN
-            NextPalette
-            PaletteStart = Seconds#
-        END IF
         MoveDemo
     END IF
 END SUB
@@ -438,17 +432,17 @@ SUB ChooseItem (Item AS LONG)
     SELECT CASE CurrentMenu
         CASE MAINMENU
             SELECT CASE Item
-                CASE 3: OpenMenu SKILLMENU, 2
-                CASE 4: StartGame FILLMODE
-                CASE 5: OpenMenu SETTINGSMENU, 1
-                CASE 7: SetState QUITTING
+                CASE 1: OpenMenu SKILLMENU, 1
+                CASE 2: StartGame FILLMODE
+                CASE 3: OpenMenu SETTINGSMENU, 1
+                CASE 4: SetState QUITTING
             END SELECT
         CASE SKILLMENU
             SELECT CASE Item
-                CASE 2: StartGame ZENMODE
-                CASE 3: StartGame NORMALMODE
-                CASE 4: StartGame FLASHMODE
-                CASE 6: GoToMainMenu
+                CASE 1: StartGame ZENMODE
+                CASE 2: StartGame NORMALMODE
+                CASE 3: StartGame FLASHMODE
+                CASE 4: GoToMainMenu
             END SELECT
         CASE SETTINGSMENU: ChooseSetting Item
         CASE RESETMENU
@@ -457,7 +451,7 @@ SUB ChooseItem (Item AS LONG)
             'After resetting there is nothing left to reset
             IF Item = 1 THEN OpenMenu SETTINGSMENU, 1 ELSE OpenMenu SETTINGSMENU, 4
         CASE PAUSEMENU
-            IF Item = 1 THEN
+            IF Item = 2 THEN
                 EndGame
             ELSE
                 PlayGameSong
@@ -476,8 +470,8 @@ SUB ChooseSetting (Item AS LONG)
             Settings.MusicOn = -1 - Settings.MusicOn
             IF Settings.MusicOn THEN PlaySong ZENSONG, MENUVOLUME ELSE StopSong ZENSONG
         CASE 3
-            Settings.ColorMode = (Settings.ColorMode + 1) MOD (Palettes + 1)
-            NextPalette
+            Settings.ColorMode = (Settings.ColorMode + 1) MOD Themes
+            ApplyTheme
         CASE 4
             OpenMenu RESETMENU, 2
             EXIT SUB

@@ -5,8 +5,8 @@ Usage: tools/compare.py path/to/qb64pe [--ref commit] [--seeds 12] [--frames 450
 
 Builds both versions as console programs with the clock, keyboard, sounds and random
 numbers replaced by predictable ones, plays the same games in both, and compares score,
-board, sounds and picture frame by frame, and the saved file at the end. The mouse is
-left out.
+board and sounds frame by frame, and the saved file at the end. The mouse is left out,
+and so are the pictures: the two versions look nothing alike.
 
 The earlier version's games are kept in the temporary folder and used again while nothing
 that affects them has changed. --fresh plays them again.
@@ -37,18 +37,18 @@ FIXES = [
     # The random numbers start before the intro, and it goes straight to the menu
     ("LoadSounds\nPlayIntro\n\nNextShade = RandomInt&(3)\n", "RANDOMIZE TIMER\nLoadSounds\nNextShade = RandomInt&(3)\nPlayIntro\n"),
     ("_DEST GameScreen\nUpdateScreen\n\nRANDOMIZE TIMER\n", "_DEST GameScreen\n"),
-    # Fill mode ends with a bonus for each filled cell, and tells how full the board is
+    # Fill mode ends with a bonus for each filled cell
     ("        KeepHighscore GameMode, Score\n", "        IF Modes(GameMode).AvoidMerges THEN Score = Score + 10 * TestFilled&\n        KeepHighscore GameMode, Score\n"),
-    ("    IF Modes(GameMode).AvoidMerges <> 0 AND Score > 0 THEN Text(1) = \"YOU WIN!\" ELSE Text(1) = \"GAME OVER\"\n", "    IF Modes(GameMode).AvoidMerges THEN Text(1) = TRIM$(INT(TestFilled& * 100 / 48)) + \"% FILLED!\" ELSE Text(1) = \"GAME OVER\"\n"),
-    ("    'The message opens up from the middle of the window\n", "    IF Modes(GameMode).AvoidMerges THEN _FONT 8: PrintCentered 34, \"Fill bonus: \" + TRIM$(10 * TestFilled&), _RGB32(0, 0, 0): _FONT 16\n"),
     ("SUB PauseGame\n", "FUNCTION TestFilled&\n    DIM r AS LONG, c AS LONG, n AS LONG\n    FOR r = 1 TO 12: FOR c = 1 TO 4: n = n - (Board(r, c).State <> 0): NEXT: NEXT\n    TestFilled& = n\nEND FUNCTION\n\nSUB PauseGame\n"),
+    # Resume is the first choice of the pause menu. There, it is the second.
+    ("Menu&(1, 2, Choices(), Info(), Tips()) = 1 THEN GameEnded", "Menu&(2, 2, Choices(), Info(), Tips()) = 1 THEN GameEnded"),
     # Quitting is over at once
     ("        DropBlock\n", "        DropBlock\n        IF GameEnded THEN EXIT DO\n"),
 ]
 
 TRACE = r'''
 SUB TraceFrame
-    DIM h AS _UNSIGNED LONG, m AS _MEM, o AS _OFFSET, p AS _UNSIGNED LONG, r AS LONG, c AS LONG, s AS STRING
+    DIM p AS LONG, r AS LONG, c AS LONG, s AS STRING
     TestFrame = TestFrame + 1
     TestIdle = 0
     @STEP
@@ -58,19 +58,7 @@ SUB TraceFrame
             IF Board(r, c).State THEN s = s + CHR$(48 + Board(r, c).Shade) ELSE s = s + "."
         NEXT
     NEXT
-    IF TestFrame MOD 3 = 0 THEN
-        m = _MEMIMAGE(MainScreen)
-        o = m.OFFSET
-        $CHECKING:OFF
-        DO WHILE o < m.OFFSET + m.SIZE
-            p = _MEMGET(m, o, _UNSIGNED LONG)
-            h = (h * 33 + p) AND &HFFFFFFFF
-            o = o + 28 'every seventh pixel: 7 and 600 share no factors, so all columns are covered
-        LOOP
-        $CHECKING:ON
-        _MEMFREE m
-    END IF
-    PRINT #99, TestFrame; Score; TotalMerges; TotalLines; s; h
+    PRINT #99, TestFrame; Score; TotalMerges; TotalLines; s
     IF TestFrame >= VAL(COMMAND$(2)) THEN CLOSE #99: SYSTEM
     TestRnd = (TestRnd * 1103515245 + 12345) AND 2147483647
     r = (TestRnd \ 65536) MOD 1000
@@ -180,8 +168,6 @@ def testable(text):
     for a, b in (("PLAYCOPY", "Play"), ("VOL", "Vol"), ("LOOP", "Loop"), ("STOP", "Stop")):
         text = swap(r"\b_SND" + a + r"\b", "Test" + b, text)
     text = re.sub(r"\b_(ICON \w+|SCREENMOVE _MIDDLE)", "TestClock = TestClock", text)
-    text = re.sub(r"(?m)^    DrawPauseButton$", "", text) # not in the earlier version
-    text = text.replace("Shady Blocks", "Cloned Shades") # the new name
     one_loop = "SUB Advance" in text # animations are counted in ticks of the clock
     trace = TRACE.replace("@STEP", "TestStep = TickTime#" if one_loop else "")
     return text + trace.replace("@PLAYING", "InGame AND State <> INMENU" if one_loop else "InGame AND NOT InMenu")
@@ -207,7 +193,7 @@ def main():
             r = subprocess.run([qb, "-q", "-x", source, "-o", os.path.join(work, name)], cwd=os.path.dirname(qb), capture_output=True, text=True)
             if not os.path.exists(os.path.join(work, name)): sys.exit(name + " doesn't compile:\n" + r.stdout + r.stderr)
         key = hashlib.sha256(testable(old).encode("latin1") + str(a.frames).encode())
-        for f in [qb] + [os.path.join(ROOT, "assets", f) for f in sorted(os.listdir(os.path.join(ROOT, "assets")))]: key.update(open(f, "rb").read())
+        for f in [qb] + [os.path.join(ROOT, "assets", f) for f in sorted(os.listdir(os.path.join(ROOT, "assets"))) if f.endswith(".ogg")]: key.update(open(f, "rb").read())
         kept = os.path.join(tempfile.gettempdir(), f"cloned-shades-compare-{os.getuid()}-{key.hexdigest()[:24]}.pickle")
         runs = {} if a.fresh or not os.path.exists(kept) else pickle.load(open(kept, "rb"))
         jobs = [(n, s) for s in range(1, a.seeds + 1) for n in ("old", "new") if (n, s) not in runs]

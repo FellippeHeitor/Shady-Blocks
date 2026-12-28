@@ -52,8 +52,8 @@ The same code also runs in the browser: see [web/README.md](web/README.md).
 
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version
 - [docs/RETROSPECTIVE.md](https://github.com/FellippeHeitor/Cloned-Shades/blob/master/docs/RETROSPECTIVE.md): a critical look back at how 1.0 was made
-- [credits.txt](credits.txt): music and sound effects
+- [credits.txt](credits.txt): music, sound effects and fonts
 
 ## Licence
 
-The game's code is under the [MIT licence](LICENSE). The music and sound effects belong to their authors and keep their own terms, listed in [credits.txt](credits.txt).
+The game's code is under the [MIT licence](LICENSE). The music, sound effects and fonts belong to their authors and keep their own terms, listed in [credits.txt](credits.txt).

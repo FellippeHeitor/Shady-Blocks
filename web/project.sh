@@ -10,7 +10,8 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/assets" "$(dirname "$OUT")"
 { echo '$IF JAVASCRIPT THEN'; cat web/qbjs-org.js web/platform.js; echo 'await Platform.start();'; echo '$END IF'; node web/build.js --source; } > "$WORK/main.bas"
-for FILE in assets/*.ogg assets/bg.png; do
+cp -R assets/fonts "$WORK/assets/"
+for FILE in assets/*.ogg; do
     case "$FILE" in *Water_Prelude*|*Crowd_Hammer*|*Upbeat_Forever*) ;; *) cp "$FILE" "$WORK/assets/" ;; esac
 done
 cp LICENSE credits.txt "$WORK/"

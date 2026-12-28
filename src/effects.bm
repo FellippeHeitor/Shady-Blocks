@@ -1,0 +1,105 @@
+'Effects: sparks, points that float up, and small movements that make blocks feel solid.
+'They are only for show. They follow the clock, not the ticks, and don't use RND, so they
+'can't change how the game plays.
+
+SUB AddSparks (CenterX AS SINGLE, CenterY AS SINGLE, Wide AS SINGLE, HowMany AS LONG, Force AS SINGLE, ThisColor AS _UNSIGNED LONG)
+    DIM i AS LONG, Angle AS SINGLE, Speed AS SINGLE
+
+    FOR i = 1 TO HowMany
+        NextSpark = NextSpark MOD MaxSparks + 1
+        SparkSeed = (SparkSeed + 3) MOD 9000
+        Angle = 3.1416 * (1 + Scatter!(SparkSeed)) 'upwards
+        Speed = Force * (.3 + .7 * Scatter!(SparkSeed + 1))
+        Sparks(NextSpark).X = CenterX + (Scatter!(SparkSeed + 2) - .5) * Wide
+        Sparks(NextSpark).Y = CenterY
+        Sparks(NextSpark).SpeedX = COS(Angle) * Speed
+        Sparks(NextSpark).SpeedY = SIN(Angle) * Speed
+        Sparks(NextSpark).Life = 1
+        Sparks(NextSpark).Tint = ThisColor
+    NEXT i
+END SUB
+
+SUB AddPopup (Text AS STRING, CenterX AS SINGLE, Top AS SINGLE, ThisColor AS _UNSIGNED LONG)
+    NextPopup = NextPopup MOD MaxPopups + 1
+    PopupText(NextPopup) = Text
+    Popups(NextPopup).X = CenterX
+    Popups(NextPopup).Y = Top
+    Popups(NextPopup).Life = 1
+    Popups(NextPopup).Tint = ThisColor
+END SUB
+
+SUB ShowPoints (Points AS LONG, CenterX AS SINGLE, Top AS SINGLE)
+    IF InGame = False OR Points = 0 THEN EXIT SUB
+    IF Points > 0 THEN
+        AddPopup "+" + TRIM$(Points), CenterX, Top, _RGB32(255, 255, 255)
+    ELSE
+        AddPopup TRIM$(Points), CenterX, Top, _RGB32(255, 120, 120)
+    END IF
+END SUB
+
+SUB BlockLandedEffect
+    LandedAt = Seconds#
+    LandedRow = CurrentRow
+    LandedColumn = CurrentColumn
+    AddSparks BlockMiddle!(CurrentColumn), BoardTop + RowY&(CurrentRow) + BlockHeight, BlockWidth, 8, 90, Theme(CurrentShade)
+END SUB
+
+SUB MergeEffect (Points AS LONG)
+    AddSparks BlockMiddle!(CurrentColumn), BoardTop + RowY&(CurrentRow) + BlockHeight, BlockWidth, 12, 190, _RGB32(255, 236, 170)
+    ShowPoints Points, BlockMiddle!(CurrentColumn), BoardTop + RowY&(CurrentRow) - 6
+END SUB
+
+SUB LineEffect (Points AS LONG)
+    AddSparks CanvasWidth / 2, BoardTop + RowY&(ClearingRow) + BlockHeight / 2, 600, 60, 380, _RGB32(255, 236, 170)
+    ShowPoints Points, CanvasWidth / 2, BoardTop + RowY&(ClearingRow) - 10
+END SUB
+
+SUB SettleEffect
+    'What was above a line slides down
+    SettledAt = Seconds#
+    SettlingRow = ClearingRow
+END SUB
+
+SUB ForgetEffects
+    DIM i AS LONG
+
+    FOR i = 1 TO MaxSparks
+        Sparks(i).Life = 0
+    NEXT i
+    FOR i = 1 TO MaxPopups
+        Popups(i).Life = 0
+    NEXT i
+    LandedAt = 0
+    SettlingRow = 0
+END SUB
+
+SUB DrawEffects
+    DIM i AS LONG, Passed AS SINGLE, Size AS SINGLE
+
+    Passed = Elapsed#(EffectsAt)
+    EffectsAt = Seconds#
+    IF Passed > .05 THEN Passed = .05
+
+    FOR i = 1 TO MaxSparks
+        IF Sparks(i).Life > 0 THEN
+            Sparks(i).X = Sparks(i).X + Sparks(i).SpeedX * Passed
+            Sparks(i).Y = Sparks(i).Y + Sparks(i).SpeedY * Passed
+            Sparks(i).SpeedY = Sparks(i).SpeedY + 420 * Passed
+            Sparks(i).Life = Sparks(i).Life - Passed * 1.5
+            Size = 3 + Sparks(i).Life * 5
+            FillBox Sparks(i).X - Size / 2, Sparks(i).Y - Size / 2, Size, Size, Fade~&(Sparks(i).Tint, Sparks(i).Life * 255)
+        END IF
+    NEXT i
+    FOR i = 1 TO MaxPopups
+        IF Popups(i).Life > 0 THEN
+            Popups(i).Y = Popups(i).Y - 60 * Passed
+            Popups(i).Life = Popups(i).Life - Passed
+            WriteText PopupText(i), Popups(i).X + 2, Popups(i).Y + 2, NUMBERFONT, 0, _RGBA32(10, 8, 40, INT(ABS(Popups(i).Life) * 150))
+            WriteText PopupText(i), Popups(i).X, Popups(i).Y, NUMBERFONT, 0, Fade~&(Popups(i).Tint, Popups(i).Life * 400)
+        END IF
+    NEXT i
+END SUB
+
+FUNCTION BlockMiddle! (Column AS LONG)
+    BlockMiddle! = BoardLeft + ColumnX&(Column) + BlockWidth / 2
+END FUNCTION

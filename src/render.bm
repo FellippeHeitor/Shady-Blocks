@@ -1,397 +1,331 @@
-'Everything that draws. UpdateScreen draws a whole frame from the state of the game, in
-'layers: GameScreen, then OverlayGraphics and a tip, or InfoScreen.
-
-SUB SetupScreen
-    'The window is 600x800. If the desktop is shorter than 900 pixels, it gets smaller,
-    'keeping its shape.
-    DIM WindowWidth AS LONG, WindowHeight AS LONG
-
-    WindowWidth = 600
-    WindowHeight = 800
-    $IF WIN THEN
-        IF _HEIGHT(_SCREENIMAGE) < 900 THEN
-            WindowHeight = _HEIGHT(_SCREENIMAGE) - 150
-            WindowWidth = WindowHeight * .75
-        END IF
-    $END IF
-
-    InfoScreen = _NEWIMAGE(300, 400, 32)
-    OverlayGraphics = _NEWIMAGE(150, 200, 32)
-    GameScreen = _NEWIMAGE(600, 800, 32)
-    MainScreen = _NEWIMAGE(WindowWidth, WindowHeight, 32)
-
-    BackgroundColor = _RGB32(170, 170, 170)
-    BgImage = _LOADIMAGE("assets/bg.png", 32)
-
-    SCREEN MainScreen
-    _TITLE "Shady Blocks"
-    IF ImageLoaded&(BgImage) THEN _PUTIMAGE , BgImage, MainScreen
-END SUB
-
-FUNCTION ImageLoaded& (Image AS LONG)
-    'Images have negative numbers in QB64pe and positive ones in QBJS
-    ImageLoaded& = False
-    IF Image <> 0 AND Image <> -1 THEN ImageLoaded& = True
-END FUNCTION
+'Draws each frame from the state of the game: UpdateScreen starts here. The colors, fonts
+'and shapes are in look.bm, and what flies around is in effects.bm.
 
 SUB UpdateScreen
-    DIM Middle AS LONG, Opening AS LONG
+    DIM Playing AS LONG
 
-    DrawGame
-    _PUTIMAGE , GameScreen, MainScreen
-
-    IF State = ENDSCREEN THEN
-        'The message opens up from the middle of the window
-        DrawEndScreen
-        Middle = _HEIGHT(MainScreen) / 2
-        Opening = 1 + (StateTicks - 1) * BlockHeight / 2
-        IF StateTicks <= EndScreenSteps THEN
-            _PUTIMAGE (0, Middle - Opening)-(_WIDTH(MainScreen) - 1, Middle + Opening), OverlayGraphics, MainScreen
-        ELSE
-            _PUTIMAGE , OverlayGraphics, MainScreen
-        END IF
-    ELSE
-        IF DrawOverlay& THEN _PUTIMAGE , OverlayGraphics, MainScreen
-        IF State = INMENU THEN
-            DrawTip
-        ELSEIF State <> COUNTDOWN THEN
-            DrawInfo
-            _PUTIMAGE , InfoScreen, MainScreen
-        END IF
+    'Going in and out of a game is a quick fade
+    Playing = False
+    IF InGame OR State = COUNTDOWN OR State = ENDSCREEN THEN Playing = True
+    IF Playing <> WasPlaying THEN
+        WasPlaying = Playing
+        SceneAt = Seconds#
+        ForgetEffects
     END IF
+
+    DrawSky
+    IF Playing THEN
+        ShowPicture PanelPicture, BoardLeft - 6, BoardTop
+        IF InDanger THEN DrawDanger
+    END IF
+    DrawBlocks
+    IF Playing THEN
+        'New blocks come from behind the sky above the board
+        _PUTIMAGE (0, 0)-(_WIDTH(MainScreen) - 1, Px&(BoardTop) - 1), SkyPicture, MainScreen, (0, 0)-(_WIDTH(MainScreen) - 1, Px&(BoardTop) - 1)
+        DrawInfo
+    END IF
+    DrawEffects
+
+    SELECT CASE State
+        CASE LOADING
+            DrawLogo
+            WriteText "Loading...", CanvasWidth / 2, 470, TEXTFONT, 0, _RGB32(255, 255, 255)
+        CASE INMENU: DrawMenu
+        CASE COUNTDOWN: DrawCountdown
+        CASE MERGING, CLEARING
+            IF Playing = False THEN DrawLogo
+            IF Modes(GameMode).AvoidMerges THEN DrawScolding
+        CASE ENDSCREEN: DrawEndScreen
+    END SELECT
+
+    IF Elapsed#(SceneAt) < .35 THEN CoverScreen _RGBA32(12, 10, 38, INT(255 * (1 - Elapsed#(SceneAt) / .35)))
+    $IF JAVASCRIPT THEN
+        window.ShadesPlatform.paintCovers();
+    $END IF
     _DISPLAY
 END SUB
 
-'Colors -----------------------------------------------------------------
-
-SUB NextPalette
-    'Uses the colors chosen in the settings, or the next ones if they're automatic
-    DIM i AS LONG
-
-    IF Settings.ColorMode = 0 THEN CurrentPalette = CurrentPalette MOD Palettes + 1 ELSE CurrentPalette = Settings.ColorMode
-    SELECT CASE CurrentPalette
-        CASE 1: RESTORE Greens
-        CASE 2: RESTORE Oranges
-        CASE 3: RESTORE Blues
-        CASE 4: RESTORE Pinks
-    END SELECT
-    FOR i = 1 TO DARKEST
-        READ Shades(i).R, Shades(i).G, Shades(i).B
-    NEXT i
+SUB CoverScreen (ThisColor AS _UNSIGNED LONG)
+    'A see-through color over everything, and in the browser over the rest of the page too
+    FillBox 0, 0, CanvasWidth, CanvasHeight, ThisColor
+    $IF JAVASCRIPT THEN
+        window.ShadesPlatform.cover(ThisColor);
+    $END IF
 END SUB
-
-FUNCTION Shade& (ThisShade AS LONG)
-    Shade& = _RGB32(Shades(ThisShade).R, Shades(ThisShade).G, Shades(ThisShade).B)
-END FUNCTION
 
 'The board --------------------------------------------------------------
 
-SUB DrawBackground (x1 AS LONG, y1 AS LONG, x2 AS LONG, y2 AS LONG)
-    'Erases part of the game screen
-    IF ImageLoaded&(BgImage) THEN
-        _PUTIMAGE (x1, y1)-(x2, y2), BgImage, GameScreen, (x1, y1)-(x2, y2)
-    ELSE
-        LINE (x1, y1)-(x2, y2), BackgroundColor, BF
+SUB DrawBlocks
+    DIM Row AS LONG, Column AS LONG, Top AS SINGLE, Settling AS SINGLE, Squash AS SINGLE
+
+    IF SettlingRow > 0 THEN
+        Settling = 1 - Elapsed#(SettledAt) / .16
+        IF Settling <= 0 THEN SettlingRow = 0
     END IF
-END SUB
+    IF LandedAt > 0 THEN
+        Squash = Elapsed#(LandedAt) / .14
+        IF Squash < 1 THEN Squash = 9 * SIN(Squash * 3.1416) ELSE LandedAt = 0
+    END IF
 
-SUB DrawBlock (Column AS LONG, ThisY AS LONG, ThisShade AS LONG)
-    LINE (ColumnX&(Column), ThisY)-STEP(BlockWidth, BlockHeight), Shade&(ThisShade), BF
-END SUB
-
-SUB DrawGame
-    'Draws the whole game screen from the state of the game
-    DIM Row AS LONG, Column AS LONG, PreviousDest AS LONG
-
-    PreviousDest = _DEST
-    _DEST GameScreen
-    DrawBackground 0, 0, 599, 799
     FOR Row = 1 TO Rows
         FOR Column = 1 TO Columns
-            IF Board(Row, Column).State <> 0 AND IsMerging&(Row, Column) = 0 THEN DrawBlock Column, RowY&(Row), Board(Row, Column).Shade
+            IF Board(Row, Column).State <> 0 AND IsMoving&(Row, Column) = 0 THEN
+                Top = BoardTop + RowY&(Row)
+                IF SettlingRow > 0 AND Row >= SettlingRow THEN Top = Top - (BlockHeight + 1) * Settling * Settling
+                IF LandedAt > 0 AND Row = LandedRow AND Column = LandedColumn THEN
+                    StretchPicture BlockPicture(Board(Row, Column).Shade), BoardLeft + ColumnX&(Column), Top + Squash, BlockWidth + 1, BlockHeight + 1 - Squash
+                ELSE
+                    ShowPicture BlockPicture(Board(Row, Column).Shade), BoardLeft + ColumnX&(Column), Top
+                END IF
+            END IF
         NEXT Column
     NEXT Row
 
-    IF State = SPAWNING THEN
-        DrawNewBlockBar
-    ELSE
-        IF BarFrames > 0 THEN DrawNextShade
-        IF BlockPut = 0 THEN DrawBlock CurrentColumn, Y, CurrentShade
-    END IF
     IF State = MERGING THEN DrawMerge
-    IF State = CLEARING THEN
-        'The background opens up from the middle of the line
-        DrawBackground 0, RowY&(ClearingRow) + BlockHeight \ 2 - StateTicks, 599, RowY&(ClearingRow) + BlockHeight \ 2 + StateTicks
-    END IF
-    _DEST PreviousDest
+    IF State = CLEARING THEN DrawClearing
+    IF BlockPut = 0 AND State <> SPAWNING THEN DrawFalling
 END SUB
 
-FUNCTION IsMerging& (Row AS LONG, Column AS LONG)
-    'True for the two blocks that DrawMerge draws
-    IsMerging& = False
-    IF State = MERGING AND Column = CurrentColumn AND (Row = CurrentRow OR Row = CurrentRow - 1) THEN IsMerging& = True
+FUNCTION IsMoving& (Row AS LONG, Column AS LONG)
+    'True for the blocks that DrawMerge and DrawClearing draw
+    IsMoving& = False
+    IF State = MERGING AND Column = CurrentColumn AND (Row = CurrentRow OR Row = CurrentRow - 1) THEN IsMoving& = True
+    IF State = CLEARING AND Row = ClearingRow THEN IsMoving& = True
 END FUNCTION
 
-SUB DrawNextShade
-    'The bar at the top slowly takes the color of the next block
-    DIM Opacity AS LONG
+SUB DrawFalling
+    'The block slides to a new column instead of jumping
+    DIM Left AS SINGLE, Top AS SINGLE, i AS LONG, Ground AS LONG
 
-    Opacity = INT(255 * (1 - EXP(-BarFrames * BarFrames / 510)))
-    LINE (0, 0)-(599, 15), _RGBA32(Shades(NextShade).R, Shades(NextShade).G, Shades(NextShade).B, Opacity), BF
-END SUB
+    Left = BoardLeft + ColumnX&(CurrentColumn)
+    IF InGame = False THEN ShownX = Left
+    ShownX = ShownX + (Left - ShownX) * .45
+    Top = BoardTop + Y
 
-SUB DrawNewBlockBar
-    'The bar at the top shrinks to where the new block will fall
-    DIM LeftStep AS LONG, RightStep AS LONG
-
-    LeftStep = (CurrentColumn - 1) * BlockWidth / SpawnTicks
-    RightStep = (599 - CurrentColumn * BlockWidth) / SpawnTicks
-    LINE (LeftStep * (StateTicks - 1), 0)-(599 - RightStep * (StateTicks - 1), 15), Shade&(CurrentShade), BF
+    IF InGame THEN
+        'A beam of light down to where it will land
+        Ground = 1
+        FOR i = 1 TO CurrentRow
+            IF Board(i, CurrentColumn).State THEN Ground = i + 1
+        NEXT i
+        FillBox Left + 4, Top + BlockHeight / 2, BlockWidth - 7, BoardTop + RowY&(Ground) + BlockHeight - Top - BlockHeight / 2, Fade~&(Theme(CurrentShade), 30)
+        IF FallSpeed = BlockHeight OR HeldTicks >= HoldTicks THEN
+            FOR i = 1 TO 6
+                FillBox ShownX + 10, Top - i * 22, BlockWidth - 19, 22, Fade~&(Theme(CurrentShade), 84 - i * 12)
+            NEXT i
+        END IF
+    END IF
+    ShowPicture BlockPicture(CurrentShade), ShownX, Top
 END SUB
 
 SUB DrawMerge
-    'The block that landed sinks into the one below while both get darker
-    DIM Done AS SINGLE, Height AS LONG, Bottom AS LONG
-    DIM R AS LONG, G AS LONG, B AS LONG
+    'The block that landed sinks into the one below while both get darker, and one more
+    'window lights up
+    DIM Done AS SINGLE, Height AS SINGLE, Bottom AS SINGLE, Lit AS LONG
 
-    Done = StateTicks / MergeSteps
-    R = INT(Shades(CurrentShade).R + (Shades(CurrentShade + 1).R - Shades(CurrentShade).R) * Done + .5)
-    G = INT(Shades(CurrentShade).G + (Shades(CurrentShade + 1).G - Shades(CurrentShade).G) * Done + .5)
-    B = INT(Shades(CurrentShade).B + (Shades(CurrentShade + 1).B - Shades(CurrentShade).B) * Done + .5)
-    Height = BlockHeight * 2 - StateTicks * (BlockHeight \ MergeSteps)
-    Bottom = RowY&(CurrentRow) + BlockHeight * 2 + 1
-    LINE (ColumnX&(CurrentColumn), Bottom - Height - 2)-(ColumnX&(CurrentColumn) + BlockWidth, Bottom), _RGB32(R, G, B), BF
+    Done = StateTicks / (MergeSteps + 1)
+    Height = (BlockHeight + 1) * (2 - Done * Done * (3 - 2 * Done))
+    Bottom = BoardTop + RowY&(CurrentRow) + (BlockHeight + 1) * 2
+    Lit = CurrentShade
+    IF Done > .5 THEN Lit = Lit + 1
+    RoundBox BoardLeft + ColumnX&(CurrentColumn) + 2, Bottom - Height + 2, BlockWidth - 3, Height - 4, 10, Mix~&(Theme(CurrentShade), Theme(CurrentShade + 1), Done)
+    DrawWindows BoardLeft + ColumnX&(CurrentColumn), Bottom - Height, Height, Lit
 END SUB
 
-'Text and overlays ------------------------------------------------------
+SUB DrawClearing
+    'All the lights flash, and the row folds into a line of light
+    DIM Column AS LONG, Done AS SINGLE, Height AS SINGLE, Top AS SINGLE, Shade AS LONG
 
-SUB PrintShadow (x AS LONG, y AS LONG, Text AS STRING, TextColor AS LONG)
-    COLOR _RGBA32(170, 170, 170, 170), _RGBA32(0, 0, 0, 0)
-    _PRINTSTRING (x + 1, y + 1), Text
-    COLOR TextColor, _RGBA32(0, 0, 0, 0)
-    _PRINTSTRING (x, y), Text
+    Done = StateTicks / LineSteps
+    Top = BoardTop + RowY&(ClearingRow)
+    Shade = Board(ClearingRow, 1).Shade
+    Height = BlockHeight + 1
+    IF Done > .4 THEN Height = Height * (1 - (Done - .4) / .6)
+    FOR Column = 1 TO Columns
+        StretchPicture BlockPicture(Shade), BoardLeft + ColumnX&(Column), Top + (BlockHeight + 1 - Height) / 2, BlockWidth + 1, Height
+    NEXT Column
+    RoundBox BoardLeft, Top + (BlockHeight + 1 - Height) / 2, Columns * (BlockWidth + 1), Height, 8, _RGBA32(255, 240, 190, INT(235 * SIN(Done * 3.1416)))
 END SUB
 
-SUB PrintCentered (y AS LONG, Text AS STRING, TextColor AS LONG)
-    PrintShadow _WIDTH \ 2 - _PRINTWIDTH(Text) \ 2, y, Text, TextColor
-END SUB
+'Score and what comes next -------------------------------------------------
 
-FUNCTION DrawOverlay&
-    'Draws what goes over the board. Returns False if there is nothing.
-    DrawOverlay& = True
-    IF State = INMENU THEN
-        DrawMenu
-    ELSEIF State = COUNTDOWN THEN
-        DrawCountdown
-    ELSEIF (State = MERGING OR State = CLEARING) AND Modes(GameMode).AvoidMerges <> 0 THEN
-        'Flashes when the player does what the mode is about avoiding
-        IF State = MERGING THEN DrawScolding "WATCH OUT!" ELSE DrawScolding "ARE YOU CRAZY?!"
-    ELSEIF InDanger THEN
-        DrawAlert
-    ELSE
-        DrawOverlay& = False
+SUB DrawInfo
+    DIM Best AS LONG, White AS _UNSIGNED LONG, Pulse AS SINGLE, Left AS SINGLE, Right AS SINGLE
+
+    White = _RGB32(255, 255, 255)
+    'The score counts up
+    ShownScore = ShownScore + (Score - ShownScore) * .2
+    IF ABS(Score - ShownScore) < .6 THEN ShownScore = Score
+    WriteText "SCORE", 26, 32, SMALLFONT, -1, Fade~&(White, 190)
+    WriteText TRIM$(INT(ShownScore + .5)), 24, 60, TITLEFONT, -1, White
+    Best = Highscore&(GameMode)
+    IF Score > Best AND Best > 0 THEN
+        WriteText "New best!", 26, 118, TEXTFONT, -1, _RGB32(255, 236, 150)
+    ELSEIF Best > 0 THEN
+        WriteText "Best " + TRIM$(Best), 26, 118, TEXTFONT, -1, Fade~&(White, 190)
     END IF
+
+    WriteText "NEXT", 375, 32, SMALLFONT, 0, Fade~&(White, 190)
+    ShowPicture BlockPicture(NextShade), 300, 60
+
+    IF State <> COUNTDOWN AND State <> ENDSCREEN AND State <> INMENU THEN
+        ShowPicture PausePicture, 556, 32
+        RoundBox 575, 50, 8, 24, 3, White
+        RoundBox 589, 50, 8, 24, 3, White
+    END IF
+
+    'The line above the board has the color of the next block, and shrinks to where the new
+    'one comes out
+    Left = 0
+    Right = Columns * (BlockWidth + 1)
+    IF State = SPAWNING THEN
+        ShownX = BoardLeft + ColumnX&(CurrentColumn) 'where it will come out
+        Left = ColumnX&(CurrentColumn) * StateTicks / SpawnTicks
+        Right = Right - (Right - ColumnX&(CurrentColumn) - BlockWidth - 1) * StateTicks / SpawnTicks
+        RoundBox BoardLeft + Left, BoardTop - 12, Right - Left, 8, 4, Theme(CurrentShade)
+    ELSEIF State <> COUNTDOWN AND State <> ENDSCREEN THEN
+        RoundBox BoardLeft, BoardTop - 12, Right, 8, 4, Fade~&(Theme(NextShade), BarFrames * 8)
+    END IF
+
+    IF InDanger <> 0 AND State <> INMENU THEN
+        Pulse = DangerPulse!
+        RoundBox 220, 146, 200, 34, 17, _RGBA32(255, 70, 84, INT(150 + 105 * Pulse))
+        IF Modes(GameMode).AvoidMerges THEN WriteText "Nearly full!", 320, 156, SMALLFONT, 0, White ELSE WriteText "DANGER", 320, 156, SMALLFONT, 0, White
+    END IF
+END SUB
+
+SUB DrawDanger
+    'The top of the board glows, behind the blocks, until the pile gets lower
+    DIM i AS LONG
+
+    FOR i = 0 TO 23
+        FillBox BoardLeft, BoardTop + i * 10, Columns * (BlockWidth + 1), 10, _RGBA32(255, 60, 70, INT((24 - i) * (3 + 4 * DangerPulse!)))
+    NEXT i
+END SUB
+
+FUNCTION DangerPulse!
+    DangerPulse! = .5 + .5 * SIN(Elapsed#(DangerStart) * 7)
 END FUNCTION
 
-SUB DrawWarning (Message AS STRING, ThisColor AS _UNSIGNED LONG)
-    'Covers the board with a color and a message in the middle
-    DIM PreviousDest AS LONG
-
-    PreviousDest = _DEST
-    _DEST OverlayGraphics
-    CLS , ThisColor
-    PrintCentered _HEIGHT \ 2 - _FONTHEIGHT \ 2, Message, _RGB32(255, 255, 255)
-    _DEST PreviousDest
+SUB DrawScolding
+    'The player did what the mode is about avoiding
+    CoverScreen _RGBA32(255, 50, 70, INT(120 * (1 - StateTicks / 34)))
+    IF State = MERGING THEN WriteCentered "Watch out!", 440, TITLEFONT ELSE WriteCentered "Are you crazy?!", 440, TITLEFONT
 END SUB
 
-SUB DrawScolding (Message AS STRING)
-    IF StateTicks MOD 2 = 0 THEN DrawWarning Message, _RGB32(255, 255, 0) ELSE DrawWarning Message, _RGBA32(0, 0, 0, 100)
-END SUB
-
-SUB DrawAlert
-    'While a pile is about to reach the top, the board fades to a color, twice a second
-    DIM FadeLevel AS LONG
-
-    FadeLevel = INT(Elapsed#(DangerStart) * 200) MOD 101 + 1
-    IF Modes(GameMode).AvoidMerges THEN
-        DrawWarning "BE EXTRA CAREFUL!", _RGBA32(0, 255, 0, FadeLevel)
-    ELSE
-        DrawWarning "DANGER!", _RGBA32(255, 0, 0, FadeLevel)
-    END IF
+SUB WriteCentered (Text AS STRING, Top AS SINGLE, FontNumber AS LONG)
+    'White, with a shadow
+    WriteText Text, CanvasWidth / 2 + 3, Top + 3, FontNumber, 0, _RGBA32(10, 8, 40, 150)
+    WriteText Text, CanvasWidth / 2, Top, FontNumber, 0, _RGB32(255, 255, 255)
 END SUB
 
 SUB DrawCountdown
-    DIM Number AS LONG, Text AS STRING, PreviousDest AS LONG
+    DIM Number AS LONG
 
-    Number = 3 - (StateTicks - 1) \ CountdownTicks
-    IF Number = 1 THEN Text = "GO!" ELSE Text = TRIM$(Number)
-    PreviousDest = _DEST
-    _DEST OverlayGraphics
-    CLS , _RGBA32(255, 255, 255, 200)
-    PrintCentered _HEIGHT \ 2 - _FONTHEIGHT \ 2, "GET READY", _RGB32(0, 0, 0)
-    PrintCentered _HEIGHT \ 2 - _FONTHEIGHT \ 2 + _FONTHEIGHT, Text, Shade&(5)
-    _DEST PreviousDest
+    Number = 3 - INT((StateTicks - 1) / CountdownTicks)
+    WriteCentered "Get ready", 400, TITLEFONT
+    IF Number = 1 THEN WriteCentered "GO!", 490, LOGOFONT ELSE WriteCentered TRIM$(Number), 490, LOGOFONT
 END SUB
 
-SUB DrawEndScreen
-    DIM PreviousDest AS LONG
+'Menus and the end screen --------------------------------------------------
 
-    PreviousDest = _DEST
-    _DEST OverlayGraphics
-    CLS , _RGBA32(255, 255, 255, 150)
-    IF Modes(GameMode).AvoidMerges THEN
-        PrintCentered 16, TRIM$(INT(FilledCells& * 100 / (Rows * Columns))) + "% FILLED!", Shade&(5)
-        _FONT 8
-        PrintCentered 34, "Fill bonus: " + TRIM$(FillBonus&), _RGB32(0, 0, 0)
-    ELSE
-        PrintCentered 16, "GAME OVER", Shade&(5)
-        _FONT 8
-    END IF
-    PrintCentered 48, "Your score:", _RGB32(0, 0, 0)
-    PrintCentered 64, TRIM$(Score), _RGB32(0, 0, 0)
-    PrintCentered 80, "Merged blocks:", _RGB32(0, 0, 0)
-    PrintCentered 96, TRIM$(TotalMerges), _RGB32(0, 0, 0)
-    PrintCentered 112, "Lines destroyed:", _RGB32(0, 0, 0)
-    PrintCentered 128, TRIM$(TotalLines), _RGB32(0, 0, 0)
-    _FONT 16
-    PrintCentered 160, "ENTER or click...", Shade&(5)
-    _DEST PreviousDest
-END SUB
+SUB DrawLogo
+    'SHADY has five letters, one for each shade
+    DIM i AS LONG, Left AS SINGLE, Ink AS _UNSIGNED LONG
 
-SUB DrawInfo
-    'The score, or what is shown while the sounds load
-    DIM Best AS LONG, PreviousDest AS LONG
-
-    PreviousDest = _DEST
-    IF State = LOADING THEN
-        _DEST InfoScreen
-        PrintCentered _HEIGHT \ 2 - _FONTHEIGHT, "Shady Blocks", _RGB32(255, 255, 255)
-        _FONT 8
-        PrintCentered _HEIGHT \ 2, "loading...", _RGB32(255, 255, 255)
-        _FONT 16
-        _DEST PreviousDest
-    END IF
-
-    IF InGame = False OR Score = PreviousScore THEN EXIT SUB
-    PreviousScore = Score
-    Best = Highscore&(GameMode)
-
-    _DEST InfoScreen
-    CLS , _RGBA32(0, 0, 0, 0)
-    PrintShadow 15, 15, "Score:" + STR$(Score), _RGB32(255, 255, 255)
-    _FONT 8
-    IF Score < Best THEN
-        PrintShadow 15, 32, "Highscore: " + TRIM$(Best), _RGB32(255, 255, 255)
-    ELSEIF Score > Best AND Best > 0 THEN
-        PrintShadow 15, 32, "You beat the highscore!", _RGB32(255, 255, 255)
-    END IF
-    _FONT 16
-    DrawPauseButton
-    _DEST PreviousDest
-END SUB
-
-SUB DrawPauseButton
-    'In the middle of its corner of InfoScreen, which is half the size of the game screen
-    LINE (271, 15)-(275, 29), _RGBA32(170, 170, 170, 170), BF
-    LINE (280, 15)-(284, 29), _RGBA32(170, 170, 170, 170), BF
-    LINE (270, 14)-(274, 28), _RGB32(255, 255, 255), BF
-    LINE (279, 14)-(283, 28), _RGB32(255, 255, 255), BF
+    Left = (CanvasWidth - 5 * TileSize - 4 * 8) / 2
+    FOR i = 1 TO 5
+        ShowPicture TilePicture(i), Left + (i - 1) * (TileSize + 8), 130
+        IF i <= 2 THEN Ink = _RGB32(52, 28, 84) ELSE Ink = _RGB32(255, 243, 210)
+        WriteText MID$("SHADY", i, 1), Left + (i - 1) * (TileSize + 8) + TileSize / 2, 130 + (TileSize - 41) / 2, TITLEFONT, 0, Ink
+    NEXT i
+    WriteCentered "BLOCKS", 240, LOGOFONT
 END SUB
 
 FUNCTION MenuItemY& (Item AS LONG)
-    'Where an item is in OverlayGraphics
-    MenuItemY& = _HEIGHT(OverlayGraphics) / 2 - (MenuSize + 1) * MenuItemHeight / 2 + MenuItemHeight * Item
+    MenuItemY& = 400 + (Item - 1) * 84
 END FUNCTION
 
 SUB DrawMenu
-    DIM i AS LONG, PreviousDest AS LONG
+    DIM i AS LONG, Left AS SINGLE, Hint AS LONG
 
-    PreviousDest = _DEST
-    _DEST OverlayGraphics
-    CLS , _RGBA32(255, 255, 255, 100)
+    IF InGame THEN CoverScreen _RGBA32(12, 10, 44, 200) ELSE CoverScreen _RGBA32(12, 10, 44, 84)
+    IF CurrentMenu = MAINMENU THEN DrawLogo ELSE WriteCentered MenuTitle, 290, TITLEFONT
+
+    Left = (CanvasWidth - MenuItemWidth) / 2
     FOR i = 1 TO MenuSize
         IF i = MenuChoice THEN
-            PrintShadow _WIDTH \ 2 - _PRINTWIDTH("> " + MenuText(i)) \ 2, MenuItemY&(i), CHR$(16) + MenuText(i), Shade&(5)
-            IF LEN(MenuInfo(i)) > 0 THEN
-                _FONT 8
-                COLOR Shade&(5), _RGBA32(0, 0, 0, 0)
-                _PRINTSTRING (_WIDTH \ 2 - _PRINTWIDTH(MenuInfo(i)) \ 2, _HEIGHT - 8), MenuInfo(i)
-                _FONT 16
-            END IF
-        ELSEIF MenuAvailable(i) THEN
-            PrintCentered MenuItemY&(i), MenuText(i), Shade&(4)
+            ShowPicture ChosenPicture, Left, MenuItemY&(i)
+            WriteText MenuText(i), CanvasWidth / 2, MenuItemY&(i) + 23, MENUFONT, 0, _RGB32(46, 22, 76)
         ELSE
-            PrintCentered MenuItemY&(i), MenuText(i), _RGB32(255, 255, 255)
+            ShowPicture ItemPicture, Left, MenuItemY&(i)
+            IF MenuAvailable(i) THEN
+                WriteText MenuText(i), CanvasWidth / 2, MenuItemY&(i) + 23, MENUFONT, 0, _RGB32(255, 255, 255)
+            ELSE
+                WriteText MenuText(i), CanvasWidth / 2, MenuItemY&(i) + 23, MENUFONT, 0, _RGBA32(255, 255, 255, 80)
+            END IF
         END IF
     NEXT i
-    _DEST PreviousDest
+
+    Hint = MenuItemY&(MenuSize) + MenuItemHeight + 36
+    WriteText MenuInfo(MenuChoice), CanvasWidth / 2, Hint, TEXTFONT, 0, _RGB32(255, 255, 255)
+    WriteText MenuBest(MenuChoice), CanvasWidth / 2, Hint + 36, TEXTFONT, 0, _RGB32(255, 236, 150)
 END SUB
 
-SUB DrawTip
-    'Shows up when a mode has been selected for a while
-    DIM Tip AS LONG
+SUB DrawEndScreen
+    'A card slides up with the result
+    DIM Top AS SINGLE, Away AS SINGLE, White AS _UNSIGNED LONG, Middle AS SINGLE
 
-    IF CurrentMenu <> MAINMENU OR Elapsed#(ChoiceStart) < TipTime THEN EXIT SUB
-    IF MenuChoice = 3 THEN Tip = ClassicTip
-    IF MenuChoice = 4 THEN Tip = FillTip
-    IF Tip = 0 THEN EXIT SUB
-    _PUTIMAGE (_WIDTH(MainScreen) \ 2 - _WIDTH(Tip) \ 2, _HEIGHT(MainScreen) \ 2 - _HEIGHT(Tip) \ 2), Tip, MainScreen
+    White = _RGB32(255, 255, 255)
+    Middle = CanvasWidth / 2
+    IF StateTicks <= EndScreenSteps THEN Away = 1 - StateTicks / EndScreenSteps
+    Top = 270 + 800 * Away * Away
+    CoverScreen _RGBA32(12, 10, 44, INT(110 * (1 - Away)))
+    ShowPicture CardPicture, (CanvasWidth - CardWidth) / 2, Top
+
+    IF Modes(GameMode).AvoidMerges THEN
+        WriteText TRIM$(INT(FilledCells& * 100 / (Rows * Columns))) + "% filled!", Middle, Top + 48, TITLEFONT, 0, Theme(1)
+    ELSE
+        WriteText "Lights out!", Middle, Top + 48, TITLEFONT, 0, Theme(1)
+    END IF
+    WriteText "SCORE", Middle, Top + 124, SMALLFONT, 0, Fade~&(White, 170)
+    WriteText TRIM$(Score), Middle, Top + 154, LOGOFONT, 0, White
+    IF NewBest THEN
+        WriteText "New best!", Middle, Top + 262, TEXTFONT, 0, _RGB32(255, 236, 150)
+    ELSE
+        WriteText BestText$(Highscore&(GameMode)), Middle, Top + 262, TEXTFONT, 0, Fade~&(White, 190)
+    END IF
+
+    IF Modes(GameMode).AvoidMerges THEN EndScreenRow "Fill bonus", FillBonus&, Top + 312
+    EndScreenRow "Merged blocks", TotalMerges, Top + 348
+    EndScreenRow "Rows cleared", TotalLines, Top + 384
+    IF InBrowser& THEN
+        WriteText "Tap to continue", Middle, Top + 444, TEXTFONT, 0, Theme(2)
+    ELSE
+        WriteText "Press Enter or click", Middle, Top + 444, TEXTFONT, 0, Theme(2)
+    END IF
 END SUB
 
-SUB MakeTips
-    DIM Tip(1 TO 8) AS STRING
-
-    Tip(1) = "Your goal in Classic Mode is to make"
-    Tip(2) = "as many points as you can by merging"
-    Tip(3) = "same color blocks and by creating"
-    Tip(4) = "lines of four blocks of the same shade."
-    Tip(5) = "There are three different skills to"
-    Tip(6) = "choose from: ZEN, NORMAL and FLASH."
-    Tip(8) = "Can you believe your eyes?"
-    ClassicTip = TipImage&(320, Tip())
-
-    Tip(1) = "In Fill Mode you have to tweak your brain"
-    Tip(2) = "to do the opposite of what you did in Classic:"
-    Tip(3) = "now it's time to pile blocks up and avoid"
-    Tip(4) = "merging them at all costs. If you happen"
-    Tip(5) = "to forget your goal and end up connecting"
-    Tip(6) = "them, an electric response is triggered."
-    Tip(8) = "Do you have what it takes?"
-    FillTip = TipImage&(400, Tip())
+SUB EndScreenRow (Label AS STRING, Number AS LONG, Top AS SINGLE)
+    WriteText Label, 140, Top, TEXTFONT, -1, _RGBA32(255, 255, 255, 190)
+    WriteText TRIM$(Number), 500, Top, TEXTFONT, 1, _RGB32(255, 255, 255)
 END SUB
-
-FUNCTION TipImage& (TipWidth AS LONG, Lines() AS STRING)
-    'A box with an explanation, for DrawTip
-    DIM Tip AS LONG, i AS LONG, PreviousDest AS LONG
-
-    PreviousDest = _DEST
-    Tip = _NEWIMAGE(TipWidth, 130, 32)
-    _DEST Tip
-    LINE (0, 0)-(TipWidth - 1, 129), _RGBA32(255, 255, 255, 235), BF
-    LINE (0, 0)-(TipWidth - 1, 129), _RGB32(0, 0, 0), B
-    FOR i = 1 TO UBOUND(Lines)
-        IF LEN(Lines(i)) THEN PrintCentered (i - 1) * _FONTHEIGHT, Lines(i), _RGB32(0, 0, 0)
-    NEXT i
-    _DEST PreviousDest
-    TipImage& = Tip
-END FUNCTION
 
 SUB MakeIcon
     'The window's icon (Windows only) is made of the five shades
-    CONST IconSize = 16
-    DIM Icon AS LONG, PreviousDest AS LONG, i AS LONG
-
-    Icon = _NEWIMAGE(IconSize, IconSize, 32)
-    PreviousDest = _DEST
-    _DEST Icon
-    FOR i = 1 TO DARKEST
-        LINE (0, i * (IconSize / 5) - (IconSize / 5))-(IconSize, i * (IconSize / 5)), Shade&(i), BF
-    NEXT i
     $IF WIN THEN
+        CONST IconSize = 16
+        DIM Icon AS LONG, i AS LONG
+
+        Icon = _NEWIMAGE(IconSize, IconSize, 32)
+        _DEST Icon
+        FOR i = 1 TO DARKEST
+            LINE (0, i * (IconSize / 5) - (IconSize / 5))-(IconSize, i * (IconSize / 5)), Theme(i), BF
+        NEXT i
         _ICON Icon
+        _FREEIMAGE Icon
+        _DEST MainScreen
     $END IF
-    _FREEIMAGE Icon
-    _DEST PreviousDest
 END SUB
 
 FUNCTION TRIM$ (Number AS LONG)

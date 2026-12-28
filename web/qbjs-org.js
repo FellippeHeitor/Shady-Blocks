@@ -6,9 +6,13 @@ if (!window.ShadesPage) {
     document.querySelector("meta[name=viewport]").content = "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1";
     const style = document.createElement("style");
     style.textContent = "html, body { overflow: hidden !important; overscroll-behavior: none; background: #222; }" +
-        "#gx-canvas { position: fixed !important; left: 0; right: 0; top: 0; margin: 0 auto !important; border: 0 !important;" +
+        "#gx-canvas { position: fixed !important; inset: 0; margin: auto !important; border: 0 !important;" +
         " max-width: none !important; max-height: none !important; z-index: 1000; touch-action: none; }";
     document.head.appendChild(style);
+    // Behind the game and over that page: platform.js paints it
+    const page = document.body.appendChild(document.createElement("div"));
+    page.id = "shades-page";
+    page.style.cssText = "position: fixed; inset: 0; z-index: 999; background: #222;";
     // The long songs are played while they download, from the 1.1 release's files
     const SONGS = "https://raw.githubusercontent.com/FellippeHeitor/Cloned-Shades/9d90e42b061ce63b7bf25d2dbd61c02c2929bf5e/";
     const open = QB.func__SndOpen;

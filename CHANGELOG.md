@@ -3,12 +3,19 @@
 ## 2.0 (unreleased)
 
 - New name: Shady Blocks.
+- A completely new look. Blocks are pieces of buildings at dusk: the darker the shade, the more windows are lit. The sun goes down as you play, and it is night after 120 blocks.
+- New fonts, menus, score, end screen and warnings, always sharp at the size of the window.
+- Effects: blocks slide sideways, land with a bounce and leave a trail when dropped. Merges and rows throw sparks and show their points.
+- A beam shows where the block will land.
+- Five sets of colors to choose from: Dusk, Aurora, Ember, Ocean and Blossom. They replace the four palettes and the automatic change.
+- The next block and the best score are always on the screen, and the end screen tells when there is a new best.
+- Resume comes first in the pause menu, and each menu item says what it does.
 - The game also runs in the browser, on computers and phones, from the same source code.
 - New mouse and touch controls: press and slide sideways to move a block, or hold still to speed it up. They replace dragging.
 - A pause button in the top right corner, for playing without a keyboard.
 - Fill mode ends with a bonus of 10 points for each filled cell, and tells how full the board is instead of "YOU WIN!".
 - Everything is drawn again in each frame: the bar with the next color no longer gets holes when a block passes, or disappears after a pause.
-- The blocks behind the menus change color together, and carry on when another menu opens.
+- The blocks behind the menus carry on when another menu opens.
 - The source code is now split into files by what they do, in the `src` folder.
 
 ## 1.1.1

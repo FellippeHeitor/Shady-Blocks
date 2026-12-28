@@ -21,7 +21,7 @@ async function build(out, qbjs) {
     fs.mkdirSync(out, { recursive: true });
     for (const [from, to] of [["qb.js"], ["vfs.js"], ["gx/gx.js"], ["gx/__gx_font_default.png"],
         ["gx/__gx_font_default_black.png"], ["util/pako.2.1.0.min.js", "pako.2.1.0.min.js"], ["qbjs.woff2"],
-        ["fonts/WebPlus_IBM_EGA_8x8.woff"], ["export/qbjs.css", "qbjs.css"], ["LICENSE", "QBJS-LICENSE.txt"], ["3rd-party-licenses.html", "QBJS-3rd-party-licenses.html"]]) {
+        ["export/qbjs.css", "qbjs.css"], ["LICENSE", "QBJS-LICENSE.txt"], ["3rd-party-licenses.html", "QBJS-3rd-party-licenses.html"]]) {
         const target = path.join(out, to || from);
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.copyFileSync(path.join(qbjs, from), target);
@@ -29,7 +29,7 @@ async function build(out, qbjs) {
     for (const f of ["index.html", "platform.js"]) fs.copyFileSync(path.join(__dirname, f), path.join(out, f));
     for (const f of ["LICENSE", "credits.txt"]) fs.copyFileSync(path.join(ROOT, f), path.join(out, f));
     fs.writeFileSync(path.join(out, "program.js"), "async function __qbjs_run() {\n" + js + "\n}\n");
-    fs.cpSync(path.join(ROOT, "assets"), path.join(out, "assets"), { recursive: true, filter: f => !f.endsWith(".ico") });
+    fs.cpSync(path.join(ROOT, "assets"), path.join(out, "assets"), { recursive: true, filter: f => !/\.ico$|bg\.png$/.test(f) });
 }
 
 const [out, qbjs] = process.argv.slice(2);

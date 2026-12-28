@@ -8,7 +8,7 @@ const { spawn } = require("child_process");
 const [dir, shots] = process.argv.slice(2);
 const chromePath = [process.env.CHROME, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     "/usr/bin/google-chrome", "/usr/bin/chromium"].find(p => p && fs.existsSync(p));
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".woff2": "font/woff2", ".ogg": "audio/ogg" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".woff2": "font/woff2", ".ttf": "font/ttf", ".ogg": "audio/ogg" };
 const S = { INMENU: 1, COUNTDOWN: 2, SPAWNING: 3, FALLING: 4, MERGING: 5, CLEARING: 6, ENDSCREEN: 7 }; // as in src/types.bi
 const wait = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -55,7 +55,7 @@ async function openPage(name, width, height, mobile) {
         shot: async n => { if (!shots) return; fs.mkdirSync(shots, { recursive: true }); const r = await send("Page.captureScreenshot"); fs.writeFileSync(path.join(shots, n + ".png"), Buffer.from(r.data, "base64")); },
         open: async () => { await send("Page.navigate", { url: "http://127.0.0.1:" + server.address().port + "/index.html" }); await wait(600); },
         // An item's middle, in page pixels
-        item: async i => run(`(() => { const c = GX.canvas(), r = c.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * (100 - Math.floor(16 * (__in("MenuSize") + 1) / 2) + 16 * ${i} + 8) / 200]; })()`),
+        item: async i => run(`(() => { const c = GX.canvas(), r = c.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * (400 + 84 * (${i} - 1) + 34) / 1040]; })()`),
         close: async () => { chrome.kill(); server.close(); await wait(300); fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); }
     };
     await send("Runtime.enable"); await send("Page.enable");
@@ -72,13 +72,12 @@ async function desktop() {
         await p.open(); await p.click(300, 400);
         report(await p.until("State === " + S.MERGING), "the intro plays after a click");
         report(await p.until("State === " + S.INMENU, 8000), "and the main menu opens"); await wait(300); await p.shot("menu");
-        report(await p.run("[...document.fonts].filter(f => /dosvga/.test(f.family) && f.status === 'loaded').length") === 2, "both fonts are loaded");
-        report(await p.inside("MenuSize") === 5, "there is no Quit in the browser");
-        await p.key("Escape", 27); report(await p.inside("CurrentMenu") === 1 && await p.inside("MenuChoice") === 3, "ESC does nothing in the main menu");
-        await wait(3200); await p.shot("tip");
+        report(await p.run("[...document.fonts].filter(f => /Font-/.test(f.family) && f.status === 'loaded').length") === 6, "the fonts are loaded in all sizes");
+        report(await p.inside("MenuSize") === 3, "there is no Quit in the browser");
+        await p.key("Escape", 27); report(await p.inside("CurrentMenu") === 1 && await p.inside("MenuChoice") === 1, "ESC does nothing in the main menu");
         // Mouse in the menus
-        await p.move(...await p.item(5)); await wait(150); report(await p.inside("MenuChoice") === 5, "pointing at an item selects it");
-        await p.click(...await p.item(5)); report(await p.until("CurrentMenu === 3"), "clicking opens the settings"); await p.shot("settings");
+        await p.move(...await p.item(3)); await wait(150); report(await p.inside("MenuChoice") === 3, "pointing at an item selects it");
+        await p.click(...await p.item(3)); report(await p.until("CurrentMenu === 3"), "clicking opens the settings"); await p.shot("settings");
         await p.click(...await p.item(3)); await p.key("ArrowDown", 40);
         report(await p.inside("Settings.ColorMode") === 1 && await p.inside("MenuChoice") === 5, "settings change, and unavailable items are skipped", `color ${await p.inside("Settings.ColorMode")}, item ${await p.inside("MenuChoice")}`);
         await p.key("Enter", 13); await wait(100); await p.key("Enter", 13); await p.key("ArrowDown", 40); await p.key("Enter", 13);
@@ -94,7 +93,7 @@ async function desktop() {
         // Pause
         await p.until("State === " + S.FALLING + " && !BlockPut && Y < 200"); await p.key("Escape", 27); await p.until("CurrentMenu === 5"); const yp = await p.inside("Y"); await wait(400);
         report(await p.inside("CurrentMenu") === 5 && await p.inside("Y") === yp && !(await played(p)).some(a => a.loop && !a.paused), "ESC pauses the game and the song"); await p.shot("pause");
-        await p.key("ArrowDown", 40); await p.key("Enter", 13); report(await p.until(`State === ${S.FALLING} && Y > ${yp}`), "and it can go on");
+        await p.key("Escape", 27); report(await p.until(`State === ${S.FALLING} && Y > ${yp}`), "and it can go on");
         // Merges and lines, with a board made for them
         await p.until("State === " + S.FALLING + " && Y < 300");
         const cell = "((r, c, s) => { const b = QB.arrayValue(Board, [r, c]).value; b.State = s ? -1 : 0; b.Shade = s; })";
@@ -119,22 +118,30 @@ async function desktop() {
     } finally { await p.close(); }
 }
 
-async function phone(alone) {
-    const p = await openPage("phone", 390, 844, true);
+// The phone checks are two pages, so that they can run at the same time
+async function openPhone(name) {
+    const p = await openPage(name, 390, 844, true);
+    p.tap = async (x, y) => { await p.touch("touchStart", x, y); await wait(70); await p.touch("touchEnd"); await wait(120); };
+    // Swipes and holds. Distances in page pixels: 58.5 of them are one column.
+    p.at = () => p.inside("({ col: CurrentColumn, y: Y, score: Score, state: State })");
+    // A block at the top of an empty board
+    p.start = async col => { await p.until("State === 4 && !BlockPut", 15000); await p.inside(`Y = -48; CurrentRow = 12; AlignedWithRow = 0; for (let r = 1; r <= 12; r++) for (let c = 1; c <= 4; c++) { const b = QB.arrayValue(Board, [r, c]).value; b.State = 0; b.Shade = 0; } CurrentColumn = ${col}; 0`); };
+    // Slides the finger in small steps, as a real one does
+    p.slide = async (from, to, ms = 160) => { for (let i = 1; i <= 10; i++) { await p.touch("touchMove", from + (to - from) * i / 10, 300); await wait(ms / 10); } await wait(60); };
+    p.down = x => p.touch("touchStart", x, 300);
+    p.up = async () => { await p.touch("touchEnd"); await wait(60); };
+    return p;
+}
+
+async function swipes() {
+    const p = await openPhone("swipes"), { at, start, slide, down, up, tap } = p;
     try {
         await p.open(); await p.touch("touchStart", 195, 400); await p.touch("touchEnd");
         report(await p.until("State === " + S.INMENU, 9000), "phone: starts from a tap");
-        const size = await p.run("[GX.canvas().clientWidth, GX.canvas().clientHeight].join('x')"); report(size === "390x520", "phone: the screen fits", size);
+        const size = await p.run("[GX.canvas().clientWidth, GX.canvas().clientHeight].join('x')"); report(size === "390x633", "phone: the screen fits", size);
         await wait(300); await p.shot("phone-menu");
-        const tap = async (x, y) => { await p.touch("touchStart", x, y); await wait(70); await p.touch("touchEnd"); await wait(120); };
-        await tap(...await p.item(3)); report(await p.until("CurrentMenu === 2"), "phone: a tap chooses a menu item");
-        await tap(...await p.item(2)); report(await p.until("State === " + S.FALLING, 5000), "phone: and starts a game", await p.inside("[State, CurrentMenu, MenuChoice].join()")); await p.shot("phone-game");
-        // Swipes and holds. Distances in page pixels: 58.5 of them are one column.
-        const at = () => p.inside("({ col: CurrentColumn, y: Y, score: Score, state: State })");
-        const start = async col => { await p.until("State === 4 && !BlockPut && Y < 40", 15000); await p.inside(`for (let r = 1; r <= 12; r++) for (let c = 1; c <= 4; c++) { const b = QB.arrayValue(Board, [r, c]).value; b.State = 0; b.Shade = 0; } CurrentColumn = ${col}; 0`); };
-        // Slides the finger in small steps, as a real one does
-        const slide = async (from, to, ms = 160) => { for (let i = 1; i <= 10; i++) { await p.touch("touchMove", from + (to - from) * i / 10, 300); await wait(ms / 10); } await wait(60); };
-        const down = x => p.touch("touchStart", x, 300), up = async () => { await p.touch("touchEnd"); await wait(60); };
+        await tap(...await p.item(1)); report(await p.until("CurrentMenu === 2"), "phone: a tap chooses a menu item");
+        await tap(...await p.item(1)); report(await p.until("State === " + S.FALLING, 5000), "phone: and starts a game", await p.inside("[State, CurrentMenu, MenuChoice].join()")); await p.shot("phone-game");
         await start(1); let a = await at(); await down(340); await wait(80); await up(); await wait(300); let b = await at();
         report(b.col === 1 && b.y - a.y < 60, "phone: a tap does nothing", `column ${b.col}, moved ${b.y - a.y}`);
         await start(1); const cols = []; await down(100);
@@ -151,11 +158,19 @@ async function phone(alone) {
         report(b.score > before && b.y < 60, "phone: the next block waits for a new press", `y ${b.y}`);
         await start(2); await p.inside("sub_SetState(3); 0"); await down(100); await slide(100, 165, 50); await up(); await p.until("State === 4"); await wait(100);
         report((await at()).col === 3, "phone: a swipe while a block appears counts", "column " + (await at()).col);
+        report(!p.errors.length, "no page errors while swiping", p.errors.length ? p.errors.join(" | ").slice(0, 500) : undefined);
+    } finally { await p.close(); }
+}
+
+async function phone(alone) {
+    const p = await openPhone("phone"), { start, down, up, tap } = p;
+    try {
+        await p.open(); await tap(195, 400); await p.until("State === " + S.INMENU, 9000); await p.inside("sub_StartGame(1); 0");
         // Pause button, and the end of Fill mode
-        await start(1); await tap(361, 191); report(await p.until("CurrentMenu === 5 && State === 1"), "phone: the button pauses the game"); await p.shot("phone-pause");
-        await tap(...await p.item(2)); report(await p.until("State === 4"), "phone: a tap resumes it");
+        await start(1); await tap(357, 143); report(await p.until("CurrentMenu === 5 && State === 1"), "phone: the button pauses the game"); await p.shot("phone-pause");
+        await tap(...await p.item(1)); report(await p.until("State === 4"), "phone: a tap resumes it");
         await start(1); await down(361); await up(); report(await p.inside("State") === 4, "phone: a tap below the button doesn't pause");
-        await start(1); await tap(361, 191); await p.until("State === 1"); await tap(...await p.item(1)); report(await p.until("CurrentMenu === 1 && !InGame"), "phone: a tap quits it");
+        await start(1); await tap(357, 143); await p.until("State === 1"); await tap(...await p.item(2)); report(await p.until("CurrentMenu === 1 && !InGame"), "phone: a tap quits it");
         await p.inside("sub_StartGame(4); 0"); await start(1);
         await p.inside("for (let r = 1; r <= 11; r++) { const b = QB.arrayValue(Board, [r, 1]).value; b.State = -1; b.Shade = r % 2 + 3; } Score = 7; 0");
         report(await p.until("State === 7", 6000), "phone: Fill mode ends at the top"); await wait(500); await p.shot("phone-fill");
@@ -163,8 +178,9 @@ async function phone(alone) {
         await tap(195, 400); await p.until("State === 1"); await p.inside("sub_StartGame(1); 0"); await p.until("State === 4");
         // How fast it goes is measured alone, once the desktop checks are over
         await alone;
-        await start(1); // with a high board, which is when there is most to draw
-        await p.inside("for (let r = 1; r <= 9; r++) for (let c = 1; c <= 4; c++) { const b = QB.arrayValue(Board, [r, c]).value; b.State = -1; b.Shade = (r + c) % 2 + 4; } 0");
+        await p.inside("BlocksLanded = 70; 0"); await start(1); // with a high board, which is when there is most to draw
+        await p.inside("for (let r = 1; r <= 9; r++) for (let c = 1; c <= 4; c++) { const b = QB.arrayValue(Board, [r, c]).value; b.State = -1; b.Shade = (r + c) % 2 + 4; } 0"); await wait(400); await p.shot("phone-full");
+        await p.inside("BlocksLanded = 200; Night = 1; 0"); await wait(200); await p.shot("phone-night");
         for (const rate of [1, 4, 6]) {
             await p.send("Emulation.setCPUThrottlingRate", { rate }); await wait(200);
             const fps = await p.run("new Promise(r => { let n = 0; const o = QB.sub__Display; QB.sub__Display = function () { n++; return o.apply(QB, arguments); }; setTimeout(() => { QB.sub__Display = o; r(n / 2); }, 2000); })");
@@ -176,4 +192,5 @@ async function phone(alone) {
 
 setTimeout(() => { console.log("FAIL  timed out"); process.exit(1); }, 100000).unref();
 const desk = desktop();
-Promise.all([desk, phone(desk.catch(() => {}))]).then(() => process.exit(failed ? 1 : 0), e => { console.log("FAIL  " + e.stack); process.exit(1); });
+const swiping = swipes();
+Promise.all([desk, swiping, phone(Promise.allSettled([desk, swiping]))]).then(() => process.exit(failed ? 1 : 0), e => { console.log("FAIL  " + e.stack); process.exit(1); });

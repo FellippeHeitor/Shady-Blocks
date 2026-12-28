@@ -16,3 +16,8 @@ http://creativecommons.org/licenses/by/3.0/
 
 Sound effects (*.ogg)
 http://www.freesfx.co.uk
+
+Fonts (assets/fonts)
+"Righteous" by Astigmatic (Righteous-Regular.ttf)
+"Varela Round" by Joe Prince and Avraham Cornfeld (VarelaRound-Regular.ttf)
+Licensed under the SIL Open Font License 1.1, in the files next to each font

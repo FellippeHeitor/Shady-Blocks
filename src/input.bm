@@ -20,7 +20,7 @@ SUB ReadPointer
     'A tap on the button in the corner pauses the game.
     'Every event counts, so a quick swipe during an animation moves the next block.
     DO WHILE _MOUSEINPUT
-        PointerX = _MOUSEX * 600 / _WIDTH(MainScreen)
+        PointerX = _MOUSEX / Zoom
         IF _MOUSEBUTTON(1) = 0 THEN
             IF Pointer = PRESSED AND PressedPause <> 0 AND HeldTicks < HoldTicks AND OnPauseButton& <> 0 THEN PauseAsked = True
             ForgetPointer
@@ -40,7 +40,7 @@ END SUB
 
 FUNCTION OnPauseButton&
     OnPauseButton& = False
-    IF PointerX >= 600 - PauseButtonSize AND _MOUSEY * 800 / _HEIGHT(MainScreen) <= PauseButtonSize THEN OnPauseButton& = True
+    IF PointerX >= CanvasWidth - PauseButtonSize AND _MOUSEY / Zoom <= PauseButtonSize THEN OnPauseButton& = True
 END FUNCTION
 
 SUB FollowPointer
@@ -89,10 +89,9 @@ FUNCTION MenuKey$
         X = _MOUSEX
         Y = _MOUSEY
         Button = _MOUSEBUTTON(1)
-        Item = MenuItemAt&(Y)
+        Item = MenuItemAt&(X, Y)
         IF Item > 0 AND Item <> MenuChoice AND (X <> MouseX OR Y <> MouseY OR Button <> 0) THEN
             MenuChoice = Item
-            ChoiceStart = Seconds#
         END IF
         IF Button <> 0 AND MouseWasDown = 0 AND Item > 0 THEN k = CHR$(13)
         MouseX = X
@@ -136,12 +135,15 @@ SUB KeepLastKey
     LOOP UNTIL k = ""
 END SUB
 
-FUNCTION MenuItemAt& (WindowY AS LONG)
-    'The available menu item at this height in the window, or 0
+FUNCTION MenuItemAt& (WindowX AS LONG, WindowY AS LONG)
+    'The available menu item at this point of the window, or 0
     DIM Item AS LONG
 
     MenuItemAt& = 0
-    Item = INT((WindowY * _HEIGHT(OverlayGraphics) / _HEIGHT(MainScreen) - MenuItemY&(1)) / MenuItemHeight) + 1
-    IF Item < 1 OR Item > MenuSize THEN EXIT FUNCTION
-    IF MenuAvailable(Item) THEN MenuItemAt& = Item
+    IF ABS(WindowX / Zoom - CanvasWidth / 2) > MenuItemWidth / 2 THEN EXIT FUNCTION
+    FOR Item = 1 TO MenuSize
+        IF WindowY / Zoom >= MenuItemY&(Item) AND WindowY / Zoom < MenuItemY&(Item) + MenuItemHeight THEN
+            IF MenuAvailable(Item) THEN MenuItemAt& = Item
+        END IF
+    NEXT Item
 END FUNCTION

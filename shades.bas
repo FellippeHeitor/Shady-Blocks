@@ -28,7 +28,9 @@ $EXEICON:'./assets/shades.ico'
 '  src/board.bm      the rules of the game, and nothing else
 '  src/modes.bm      what makes each game mode different
 '  src/states.bm     intro, menus, countdown, game and end screen
-'  src/render.bm     everything that draws
+'  src/render.bm     draws the board, the score, the menus and the end screen
+'  src/look.bm       colors, fonts, shapes and the sky
+'  src/effects.bm    sparks, floating points and small movements
 '  src/audio.bm      sounds and songs
 '  src/input.bm      keyboard and mouse
 '  src/settings.bm   settings and highscores (shades.dat)
@@ -39,18 +41,18 @@ RANDOMIZE TIMER
 SetupScreen
 SetupModes
 LoadSettings
-NextPalette
+ApplyTheme
 $IF WIN THEN
     MakeIcon
 $END IF
 
+StartTime = Seconds#
 PrepareIntro
 UpdateScreen
-$IF WIN THEN
+$IF WIN OR MAC OR LINUX THEN
     _SCREENMOVE _MIDDLE
 $END IF
 LoadSounds
-MakeTips
 NextShade = RandomInt&(3)
 
 DO
@@ -69,39 +71,34 @@ $IF WIN OR MAC OR LINUX THEN
     RESUME NEXT
 $END IF
 
-'Colors, from the lightest shade to the darkest
-Greens:
-DATA 245,245,204
-DATA 158,255,102
-DATA 107,204,51
-DATA 58,153,0
-DATA 47,127,0
+'Colors of each theme: five blocks from the lightest shade to the darkest, then the sky
+'(top and bottom at sunset, top and bottom at night) and the sun
+Dusk:
+DATA 255,209,128, 255,150,92, 232,84,112, 142,62,148, 62,52,150
+DATA 74,48,110, 255,140,100, 10,12,38, 48,38,96, 255,214,140
 
-Oranges:
-DATA 255,193,153
-DATA 255,162,102
-DATA 255,115,26
-DATA 230,89,0
-DATA 128,49,0
+Aurora:
+DATA 226,250,190, 136,226,150, 44,176,140, 22,116,124, 28,66,104
+DATA 24,74,98, 250,206,130, 6,16,36, 18,72,84, 255,236,170
 
-Blues:
-DATA 204,229,255
-DATA 128,190,255
-DATA 26,138,255
-DATA 0,87,179
-DATA 0,50,102
+Ember:
+DATA 255,222,150, 255,170,72, 240,104,44, 176,48,48, 98,28,62
+DATA 96,32,60, 255,150,70, 22,8,24, 82,28,48, 255,226,130
 
-Pinks:
-DATA 255,179,255
-DATA 255,128,255
-DATA 255,26,255
-DATA 179,0,178
-DATA 77,0,76
+Ocean:
+DATA 206,240,255, 120,204,250, 48,140,228, 38,84,184, 40,44,122
+DATA 46,84,150, 255,190,160, 6,12,40, 24,58,110, 255,232,190
+
+Blossom:
+DATA 255,220,232, 255,164,200, 236,98,164, 164,56,150, 90,40,120
+DATA 110,64,140, 255,176,176, 20,10,40, 78,38,98, 255,226,196
 
 '$INCLUDE:'src/board.bm'
 '$INCLUDE:'src/modes.bm'
 '$INCLUDE:'src/states.bm'
 '$INCLUDE:'src/render.bm'
+'$INCLUDE:'src/look.bm'
+'$INCLUDE:'src/effects.bm'
 '$INCLUDE:'src/audio.bm'
 '$INCLUDE:'src/input.bm'
 '$INCLUDE:'src/settings.bm'

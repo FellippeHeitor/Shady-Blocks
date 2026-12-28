@@ -1,0 +1,333 @@
+'The look: colors, fonts, shapes, and the pictures made from them.
+'
+'Everything is drawn at once at the size of the window, so it is always sharp. Positions
+'are in units of a CanvasWidth x CanvasHeight canvas, and Px& turns them into pixels.
+'
+'The idea: blocks are pieces of city blocks at dusk. The darker the shade, the more
+'windows are lit, and it gets dark as the game goes on.
+
+SUB SetupScreen
+    DIM WindowHeight AS LONG
+
+    WindowHeight = CanvasHeight
+    $IF WIN OR MAC OR LINUX THEN
+        IF _DESKTOPHEIGHT - 140 < WindowHeight THEN WindowHeight = _DESKTOPHEIGHT - 140
+        IF WindowHeight < 400 THEN WindowHeight = 400
+    $END IF
+    $IF WEB THEN
+        WindowHeight = CanvasHeight * 2 'for phones, whose pixels are small
+    $END IF
+    Zoom = WindowHeight / CanvasHeight
+    MainScreen = _NEWIMAGE(INT(CanvasWidth * Zoom), WindowHeight, 32)
+    SCREEN MainScreen
+    _TITLE "Shady Blocks"
+
+    Fonts(LOGOFONT) = _LOADFONT("assets/fonts/Righteous-Regular.ttf", INT(118 * Zoom))
+    Fonts(TITLEFONT) = _LOADFONT("assets/fonts/Righteous-Regular.ttf", INT(58 * Zoom))
+    Fonts(NUMBERFONT) = _LOADFONT("assets/fonts/Righteous-Regular.ttf", INT(42 * Zoom))
+    Fonts(MENUFONT) = _LOADFONT("assets/fonts/VarelaRound-Regular.ttf", INT(32 * Zoom))
+    Fonts(TEXTFONT) = _LOADFONT("assets/fonts/VarelaRound-Regular.ttf", INT(24 * Zoom))
+    Fonts(SMALLFONT) = _LOADFONT("assets/fonts/VarelaRound-Regular.ttf", INT(19 * Zoom))
+END SUB
+
+FUNCTION Px& (Units AS SINGLE)
+    Px& = INT(Units * Zoom + .5)
+END FUNCTION
+
+'Colors -----------------------------------------------------------------
+
+SUB ApplyTheme
+    'Reads the colors chosen in the settings and draws the pictures that use them
+    DIM i AS LONG, R AS LONG, G AS LONG, B AS LONG
+
+    SELECT CASE Settings.ColorMode
+        CASE 1: RESTORE Aurora
+        CASE 2: RESTORE Ember
+        CASE 3: RESTORE Ocean
+        CASE 4: RESTORE Blossom
+        CASE ELSE: RESTORE Dusk
+    END SELECT
+    FOR i = 1 TO ThemeColors
+        READ R, G, B
+        Theme(i) = _RGB32(R, G, B)
+    NEXT i
+
+    FOR i = 1 TO DARKEST
+        FreePicture BlockPicture(i)
+        BlockPicture(i) = _NEWIMAGE(Px&(BlockWidth + 1), Px&(BlockHeight + 1), 32)
+        _DEST BlockPicture(i)
+        StartSolid BlockPicture(i)
+        RoundBox 2, 2, BlockWidth - 3, BlockHeight - 3, 10, Theme(i)
+        EndSolid BlockPicture(i)
+        DrawWindows 0, 0, BlockHeight + 1, i
+        FreePicture TilePicture(i)
+        TilePicture(i) = BoxPicture&(TileSize, TileSize, 16, Theme(i))
+    NEXT i
+    FreePicture ItemPicture
+    ItemPicture = BoxPicture&(MenuItemWidth, MenuItemHeight, 30, _RGBA32(255, 255, 255, 38))
+    FreePicture ChosenPicture
+    ChosenPicture = BoxPicture&(MenuItemWidth, MenuItemHeight, 30, Theme(2))
+    FreePicture CardPicture
+    CardPicture = BoxPicture&(CardWidth, CardHeight, 34, _RGBA32(16, 16, 48, 225))
+    FreePicture PausePicture
+    PausePicture = BoxPicture&(60, 60, 30, _RGBA32(255, 255, 255, 45))
+    FreePicture PanelPicture
+    PanelPicture = BoxPicture&(Columns * (BlockWidth + 1) + 12, 806, 14, _RGBA32(10, 10, 44, 104))
+    SkyLevel = -1 'to be drawn again
+END SUB
+
+SUB FreePicture (Picture AS LONG)
+    IF Picture <> 0 THEN _FREEIMAGE Picture
+END SUB
+
+FUNCTION Mix~& (Color1 AS _UNSIGNED LONG, Color2 AS _UNSIGNED LONG, Amount AS SINGLE)
+    'From Color1 (Amount 0) to Color2 (Amount 1), solid
+    DIM R AS LONG, G AS LONG, B AS LONG
+
+    R = INT(_RED32(Color1) + (_RED32(Color2) - _RED32(Color1)) * Amount + .5)
+    G = INT(_GREEN32(Color1) + (_GREEN32(Color2) - _GREEN32(Color1)) * Amount + .5)
+    B = INT(_BLUE32(Color1) + (_BLUE32(Color2) - _BLUE32(Color1)) * Amount + .5)
+    Mix~& = _RGB32(R, G, B)
+END FUNCTION
+
+FUNCTION Fade~& (ThisColor AS _UNSIGNED LONG, Opacity AS SINGLE)
+    'The same color with an opacity from 0 to 255
+    DIM Alpha AS LONG
+
+    Alpha = INT(Opacity)
+    IF Alpha < 0 THEN Alpha = 0
+    IF Alpha > 255 THEN Alpha = 255
+    Fade~& = _RGBA32(_RED32(ThisColor), _GREEN32(ThisColor), _BLUE32(ThisColor), Alpha)
+END FUNCTION
+
+'Shapes, on the image chosen with _DEST ---------------------------------
+
+SUB FillBox (Left AS SINGLE, Top AS SINGLE, BoxWidth AS SINGLE, BoxHeight AS SINGLE, ThisColor AS _UNSIGNED LONG)
+    DIM X1 AS LONG, Y1 AS LONG, X2 AS LONG, Y2 AS LONG
+
+    X1 = Px&(Left)
+    Y1 = Px&(Top)
+    X2 = Px&(Left + BoxWidth) - 1
+    Y2 = Px&(Top + BoxHeight) - 1
+    IF X2 >= X1 AND Y2 >= Y1 THEN LINE (X1, Y1)-(X2, Y2), ThisColor, BF
+END SUB
+
+SUB RoundBox (Left AS SINGLE, Top AS SINGLE, BoxWidth AS SINGLE, BoxHeight AS SINGLE, Radius AS SINGLE, ThisColor AS _UNSIGNED LONG)
+    'A box with round corners and smooth edges. No pixel is drawn twice, so see-through
+    'colors look right.
+    DIM X1 AS LONG, Y1 AS LONG, X2 AS LONG, Y2 AS LONG, R AS LONG, i AS LONG, Inset AS LONG
+    DIM Exact AS SINGLE, Up AS SINGLE, Edge AS _UNSIGNED LONG
+
+    X1 = Px&(Left)
+    Y1 = Px&(Top)
+    X2 = Px&(Left + BoxWidth) - 1
+    Y2 = Px&(Top + BoxHeight) - 1
+    IF X2 < X1 OR Y2 < Y1 THEN EXIT SUB
+    R = Px&(Radius)
+    IF R > INT((X2 - X1 + 1) / 2) THEN R = INT((X2 - X1 + 1) / 2)
+    IF R > INT((Y2 - Y1 + 1) / 2) THEN R = INT((Y2 - Y1 + 1) / 2)
+
+    FOR i = 0 TO R - 1
+        Up = R - i - .5
+        Exact = R - SQR(R * R - Up * Up)
+        Inset = INT(Exact) + 1
+        Edge = Fade~&(ThisColor, _ALPHA32(ThisColor) * (Inset - Exact))
+        LINE (X1 + Inset - 1, Y1 + i)-(X1 + Inset - 1, Y1 + i), Edge, BF
+        LINE (X2 - Inset + 1, Y1 + i)-(X2 - Inset + 1, Y1 + i), Edge, BF
+        LINE (X1 + Inset - 1, Y2 - i)-(X1 + Inset - 1, Y2 - i), Edge, BF
+        LINE (X2 - Inset + 1, Y2 - i)-(X2 - Inset + 1, Y2 - i), Edge, BF
+        IF X2 - Inset >= X1 + Inset THEN
+            LINE (X1 + Inset, Y1 + i)-(X2 - Inset, Y1 + i), ThisColor, BF
+            LINE (X1 + Inset, Y2 - i)-(X2 - Inset, Y2 - i), ThisColor, BF
+        END IF
+    NEXT i
+    IF Y2 - R >= Y1 + R THEN LINE (X1, Y1 + R)-(X2, Y2 - R), ThisColor, BF
+END SUB
+
+SUB Disc (CenterX AS SINGLE, CenterY AS SINGLE, Radius AS SINGLE, ThisColor AS _UNSIGNED LONG)
+    RoundBox CenterX - Radius, CenterY - Radius, Radius * 2, Radius * 2, Radius, ThisColor
+END SUB
+
+FUNCTION BoxPicture& (BoxWidth AS SINGLE, BoxHeight AS SINGLE, Radius AS SINGLE, ThisColor AS _UNSIGNED LONG)
+    'A box kept as an image, which is faster to draw many times
+    DIM Picture AS LONG
+
+    Picture = _NEWIMAGE(Px&(BoxWidth), Px&(BoxHeight), 32)
+    _DEST Picture
+    StartSolid Picture
+    RoundBox 0, 0, BoxWidth, BoxHeight, Radius, ThisColor
+    EndSolid Picture
+    BoxPicture& = Picture
+END FUNCTION
+
+SUB StartSolid (Picture AS LONG)
+    'Until EndSolid, see-through colors replace what is there instead of mixing with it. On
+    'an empty image QB64pe would mix them with black. QBJS gets it right by itself.
+    $IF WIN OR MAC OR LINUX THEN
+        _DONTBLEND Picture
+    $END IF
+END SUB
+
+SUB EndSolid (Picture AS LONG)
+    $IF WIN OR MAC OR LINUX THEN
+        _BLEND Picture
+    $END IF
+END SUB
+
+SUB ShowPicture (Picture AS LONG, Left AS SINGLE, Top AS SINGLE)
+    _PUTIMAGE (Px&(Left), Px&(Top)), Picture, MainScreen
+END SUB
+
+SUB StretchPicture (Picture AS LONG, Left AS SINGLE, Top AS SINGLE, NewWidth AS SINGLE, NewHeight AS SINGLE)
+    IF Px&(NewWidth) < 1 OR Px&(NewHeight) < 1 THEN EXIT SUB
+    _PUTIMAGE (Px&(Left), Px&(Top))-(Px&(Left + NewWidth) - 1, Px&(Top + NewHeight) - 1), Picture, MainScreen
+END SUB
+
+SUB DrawWindows (Left AS SINGLE, Top AS SINGLE, BoxHeight AS SINGLE, Lit AS LONG)
+    'What goes on a block: light on its upper edge, and five windows
+    DIM i AS LONG, WindowX AS SINGLE, WindowY AS SINGLE
+
+    RoundBox Left + 10, Top + 5, BlockWidth - 19, 3, 1.5, _RGBA32(255, 255, 255, 80)
+    RoundBox Left + 10, Top + BoxHeight - 8, BlockWidth - 19, 3, 1.5, _RGBA32(0, 0, 0, 40)
+    WindowY = Top + (BoxHeight - 22) / 2
+    FOR i = 1 TO 5
+        WindowX = Left + 20.5 + (i - 1) * 24
+        IF i <= Lit THEN
+            'A glow, or on light blocks a frame, which is easier to see
+            IF Lit <= 2 THEN
+                RoundBox WindowX - 2, WindowY - 2, 18, 26, 5, _RGBA32(120, 50, 40, 120)
+            ELSE
+                RoundBox WindowX - 3, WindowY - 3, 20, 28, 6, _RGBA32(255, 236, 170, 60)
+            END IF
+            RoundBox WindowX, WindowY, 14, 22, 3, _RGB32(255, 246, 206)
+        ELSE
+            RoundBox WindowX, WindowY, 14, 22, 3, _RGBA32(20, 10, 40, 46)
+        END IF
+    NEXT i
+END SUB
+
+'Text ---------------------------------------------------------------------
+
+SUB WriteText (Text AS STRING, X AS SINGLE, Top AS SINGLE, FontNumber AS LONG, Align AS LONG, ThisColor AS _UNSIGNED LONG)
+    'Top is where the capital letters start. X is the left side, the middle or the right
+    'side of the text, for Align -1, 0 and 1.
+    DIM Left AS LONG, TextWidth AS LONG, Above AS SINGLE, Size AS LONG
+
+    _FONT Fonts(FontNumber)
+    TextWidth = _PRINTWIDTH(Text)
+    Left = INT(X * Zoom - TextWidth * (Align + 1) / 2)
+
+    'The space above the capitals, from the measurements inside the font files. QB64pe and
+    'QBJS don't put the text at the same height.
+    Size = _FONTHEIGHT
+    $IF WIN OR MAC OR LINUX THEN
+        IF FontNumber <= NUMBERFONT THEN Above = Size * .093 ELSE Above = Size * .065
+    $END IF
+    $IF WEB THEN
+        'Here _FONTHEIGHT includes all of the font's line
+        IF FontNumber <= NUMBERFONT THEN Above = Size * .207 ELSE Above = Size * .238
+    $END IF
+    COLOR ThisColor, _RGBA32(0, 0, 0, 0)
+    _PRINTSTRING (Left, INT(Top * Zoom - Above + .5)), Text
+END SUB
+
+'The sky --------------------------------------------------------------------
+
+SUB DrawSky
+    'The sky follows how far the game has gone, a little at a time. The picture is only
+    'made again when it has changed enough to notice.
+    DIM Target AS SINGLE, Level AS LONG
+
+    IF InGame OR State = COUNTDOWN OR State = ENDSCREEN THEN
+        Target = BlocksLanded / NightBlocks
+        IF Target > 1 THEN Target = 1
+    ELSE
+        'Behind the menus, a slow evening
+        Target = .5 - .5 * COS(Elapsed#(StartTime) / 40)
+    END IF
+    Night = Night + (Target - Night) * .03
+    Level = INT(Night * SkyLevels + .5)
+    IF Level <> SkyLevel THEN
+        SkyLevel = Level
+        PaintSky Level / SkyLevels
+    END IF
+    _DEST MainScreen
+    _PUTIMAGE (0, 0), SkyPicture, MainScreen
+END SUB
+
+SUB PaintSky (Dark AS SINGLE)
+    CONST Strips = 130
+    DIM i AS LONG, High AS _UNSIGNED LONG, Low AS _UNSIGNED LONG, White AS _UNSIGNED LONG, Ground AS _UNSIGNED LONG
+    DIM SunY AS SINGLE, MoonY AS SINGLE, Part AS SINGLE
+
+    IF SkyPicture = 0 THEN SkyPicture = _NEWIMAGE(_WIDTH(MainScreen), _HEIGHT(MainScreen), 32)
+    _DEST SkyPicture
+    White = _RGB32(255, 255, 255)
+    High = Mix~&(Theme(SKYHIGH), Theme(NIGHTHIGH), Dark)
+    Low = Mix~&(Theme(SKYLOW), Theme(NIGHTLOW), Dark)
+    FOR i = 0 TO Strips - 1
+        Part = i / (Strips - 1)
+        FillBox 0, i * 8, CanvasWidth, 8, Mix~&(High, Low, Part * Part * .5 + Part * .5)
+    NEXT i
+
+    FOR i = 1 TO 90
+        Part = Scatter!(i * 3 + 2)
+        FillBox Scatter!(i * 3) * CanvasWidth, Scatter!(i * 3 + 1) * 720, 1.5 + Part * 2, 1.5 + Part * 2, Fade~&(White, (Dark * 1.4 - Part * .5) * 210)
+    NEXT i
+
+    SunY = 640 + Dark * 460
+    FOR i = 5 TO 1 STEP -1
+        Disc 430, SunY, 70 + i * 26, Fade~&(Theme(SUNCOLOR), 20)
+    NEXT i
+    Disc 430, SunY, 72, Theme(SUNCOLOR)
+
+    IF Dark > .45 THEN
+        MoonY = 520 - (Dark - .45) * 400
+        Disc 170, MoonY, 66, Fade~&(White, 14)
+        Disc 170, MoonY, 50, Fade~&(White, 20)
+        Disc 170, MoonY, 36, Fade~&(_RGB32(250, 246, 226), (Dark - .45) * 700)
+    END IF
+
+    RoundBox 60, 420, 210, 16, 8, Fade~&(White, 60 - Dark * 48)
+    RoundBox 120, 440, 250, 16, 8, Fade~&(White, 46 - Dark * 38)
+    RoundBox 380, 540, 230, 14, 7, Fade~&(White, 56 - Dark * 46)
+    RoundBox 330, 558, 170, 14, 7, Fade~&(White, 40 - Dark * 34)
+    RoundBox 20, 640, 180, 14, 7, Fade~&(White, 46 - Dark * 38)
+
+    PaintCity 100, 17, 330, Mix~&(Low, _RGB32(24, 16, 60), .45), Dark
+    Ground = Mix~&(Low, _RGB32(12, 10, 38), .82)
+    PaintCity 200, 13, 190, Ground, Dark
+
+    'The rest of the page goes on with the same colors
+    $IF JAVASCRIPT THEN
+        window.ShadesPlatform.paintPage([High, Low, Ground]);
+    $END IF
+END SUB
+
+SUB PaintCity (Seed AS LONG, Buildings AS LONG, Tallest AS SINGLE, ThisColor AS _UNSIGNED LONG, Dark AS SINGLE)
+    'Windows light up, one by one, as it gets dark
+    DIM i AS LONG, Row AS LONG, Column AS LONG, n AS LONG
+    DIM Left AS SINGLE, Wide AS SINGLE, High AS SINGLE
+
+    Wide = CanvasWidth / Buildings
+    FOR i = 0 TO Buildings - 1
+        High = Tallest * (.35 + .65 * Scatter!(Seed + i))
+        Left = i * Wide
+        FillBox Left, CanvasHeight - High, Wide + 1, High, ThisColor
+        IF Scatter!(Seed + i + 40) > .6 THEN FillBox Left + Wide / 2 - 1.5, CanvasHeight - High - 26, 3, 26, ThisColor
+        FOR Row = 0 TO INT((High - 24) / 22)
+            FOR Column = 0 TO 1
+                n = n + 1
+                IF Scatter!(Seed * 7 + n) < Dark * .62 + .04 THEN FillBox Left + Wide * (.22 + Column * .36), CanvasHeight - High + 14 + Row * 22, Wide * .2, 9, _RGBA32(255, 226, 150, 170)
+            NEXT Column
+        NEXT Row
+    NEXT i
+END SUB
+
+FUNCTION Scatter! (n AS LONG)
+    'Always the same "random" number from 0 to 1 for the same n. RND is only for the rules.
+    DIM Value AS DOUBLE
+
+    Value = SIN(n * 12.9898 + 4.1) * 43758.5453
+    Scatter! = Value - INT(Value)
+END FUNCTION
