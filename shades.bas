@@ -196,7 +196,7 @@ LoadAssets
 
 Intro
 
-NextShade = _CEIL(RND * 3) 'Randomly chooses a shade for the next block
+NextShade = RandomInt(3) 'Randomly chooses a shade for the next block
 
 AlertTimer = _FREETIMER
 ON TIMER(AlertTimer, .005) ShowAlert
@@ -295,7 +295,7 @@ DO
             PreviousScore = -1
             TotalMerges = 0
             TotalLines = 0
-            NextShade = _CEIL(RND * 3)
+            NextShade = RandomInt(3)
             RedrawBoard
 
             IF Settings.MusicOn AND BgMusic(1) THEN _SNDSTOP BgMusic(1)
@@ -336,7 +336,7 @@ DO
             PreviousScore = -1
             TotalMerges = 0
             TotalLines = 0
-            NextShade = _CEIL(RND * 3)
+            NextShade = RandomInt(3)
             RedrawBoard
 
             IF Settings.MusicOn AND BgMusic(1) THEN _SNDSTOP BgMusic(1)
@@ -480,12 +480,12 @@ SUB GenerateNewBlock
     DIM RightSideIncrement AS LONG
 
     'Randomly chooses where the next block will start falling down
-    CurrentColumn = _CEIL(RND * 4)
+    CurrentColumn = RandomInt(4)
     CurrentShade = NextShade
 
     'Randomly chooses the next shade. It is done at this point so
     'that the "next" bar will be displayed correctly across the game screen.
-    NextShade = _CEIL(RND * 3)
+    NextShade = RandomInt(3)
 
     'Block's Y coordinate starts offscreen
     Y = -48: PrevY = Y
@@ -549,7 +549,7 @@ SUB MoveBlock
 
         IF BlockPut THEN
             IF GameMode = FILLMODE THEN Score = Score + 5 ELSE Score = Score + 2
-            DropSoundI = _CEIL(RND * 3)
+            DropSoundI = RandomInt(3)
             IF DropSound(DropSoundI) AND Settings.SoundOn AND NOT DemoMode THEN
                 _SNDPLAYCOPY DropSound(DropSoundI)
             END IF
@@ -795,7 +795,7 @@ SUB CheckConnectedLines
         TotalLines = TotalLines + 1
         RedrawBoard
 
-        DropSoundI = _CEIL(RND * 3)
+        DropSoundI = RandomInt(3)
         IF DropSound(DropSoundI) AND Settings.SoundOn AND NOT DemoMode THEN
             _SNDPLAYCOPY DropSound(DropSoundI)
         END IF
@@ -1182,7 +1182,7 @@ SUB ShowGetReady (CountDown AS _BYTE)
         IF i = 1 THEN i$ = "GO!" ELSE i$ = TRIM$(i)
         PrintShadow _WIDTH \ 2 - _PRINTWIDTH(i$) \ 2, _HEIGHT \ 2 - _FONTHEIGHT \ 2 + _FONTHEIGHT, i$, Shade&(5)
         UpdateScreen
-        iSnd = _CEIL(RND * 3): IF DropSound(iSnd) THEN _SNDPLAYCOPY DropSound(iSnd)
+        iSnd = RandomInt(3): IF DropSound(iSnd) THEN _SNDPLAYCOPY DropSound(iSnd)
         _DELAY .5
     NEXT i
     _DEST PreviousDest
@@ -1371,4 +1371,10 @@ FUNCTION BlockIsResting
     ELSE
         BlockIsResting = Board(CurrentRow - 1, CurrentColumn).State
     END IF
+END FUNCTION
+
+FUNCTION RandomInt (Max AS LONG)
+    'Returns a random whole number from 1 to Max. RND can be exactly 0, but never 1,
+    'so _CEIL(RND * Max) would return 0 once in a while.
+    RandomInt = INT(RND * Max) + 1
 END FUNCTION
