@@ -415,7 +415,7 @@ DO
                         REDIM Tips(1 TO 2) AS LONG
                         Choices(1) = "Reset"
                         Choices(2) = "Cancel"
-                        IF Menu(1, 2, Choices(), Info(), Tips(), 3) = 1 THEN
+                        IF Menu(2, 2, Choices(), Info(), Tips(), 3) = 1 THEN
                             Settings.HighscoreZEN = 0
                             Settings.HighscoreNORMAL = 0
                             Settings.HighscoreFLASH = 0
@@ -1357,7 +1357,7 @@ SUB ShowEndScreen
     FOR i = 1 TO _HEIGHT(MainScreen) / 2 STEP BlockHeight / 2
         _LIMIT 60
         _PUTIMAGE , GameScreen
-        _PUTIMAGE (0, _HEIGHT(MainScreen) / 2 - i)-(599, _HEIGHT(MainScreen) / 2 + i), OverlayGraphics
+        _PUTIMAGE (0, _HEIGHT(MainScreen) / 2 - i)-(_WIDTH(MainScreen) - 1, _HEIGHT(MainScreen) / 2 + i), OverlayGraphics
         _DISPLAY
     NEXT i
 
