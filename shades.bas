@@ -117,6 +117,7 @@ DIM SHARED ShockSound AS LONG
 'Other variables
 DIM SHARED InMenu AS _BIT, QuitGame AS _BIT
 DIM SHARED Settings AS SettingsFile
+DIM SHARED SaveFile AS STRING
 DIM SHARED BackgroundColor AS LONG
 DIM i AS LONG, Choice AS LONG, SettingChoice AS LONG
 DIM HighestOfHighest AS LONG
@@ -165,8 +166,9 @@ GameOver = False
 GameEnded = False
 
 'Read settings from file "shades.dat", if it exists: ------------------
-IF _FILEEXISTS("shades.dat") THEN
-    OPEN "shades.dat" FOR BINARY AS #1
+ChooseSaveFile
+IF _FILEEXISTS(SaveFile) THEN
+    OPEN SaveFile FOR BINARY AS #1
     GET #1, , Settings
     CLOSE #1
 END IF
@@ -1416,12 +1418,28 @@ FUNCTION GameMusic&
     IF GameMode = FILLMODE THEN GameMusic& = BgMusic(ZENMODE) ELSE GameMusic& = BgMusic(GameMode)
 END FUNCTION
 
+SUB ChooseSaveFile
+    'Settings and highscores are kept next to the program, except in the macOS app
+    '(tools/make_macos_app.sh): changing files inside it breaks its signature, and
+    'installing a new version would delete them.
+    DIM Folder AS STRING
+
+    SaveFile = "shades.dat"
+    IF INSTR(_OS$, "MACOSX") = 0 OR _FILEEXISTS("../Info.plist") = 0 THEN EXIT SUB
+
+    Folder = ENVIRON$("HOME") + "/Library/Application Support/Cloned Shades"
+    ON ERROR GOTO SaveFailed
+    IF _DIREXISTS(Folder) = 0 THEN MKDIR Folder
+    ON ERROR GOTO 0
+    SaveFile = Folder + "/shades.dat"
+END SUB
+
 SUB SaveSettings
     DIM FileNum AS LONG
 
     ON ERROR GOTO SaveFailed
     FileNum = FREEFILE
-    OPEN "shades.dat" FOR BINARY AS #FileNum
+    OPEN SaveFile FOR BINARY AS #FileNum
     PUT #FileNum, , Settings
     CLOSE #FileNum
     ON ERROR GOTO 0
