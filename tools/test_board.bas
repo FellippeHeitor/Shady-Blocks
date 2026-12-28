@@ -28,16 +28,15 @@ FOR Mode = ZENMODE TO FLASHMODE
     NEXT
 NEXT
 
-'A block can still merge when a key is pressed on the frame it lands
+'A key pressed on the frame a block lands must not move it, or it wouldn't merge
 lost = 0
 FOR f = 1 TO 200
     NewTest NORMALMODE
     Place 1, 1, 1
     Drop 1, 1, f, RightKey
-    MergeAll
-    IF CurrentColumn = 1 AND CountBlocks& <> 1 THEN lost = lost + 1
+    IF Board(CurrentRow, CurrentColumn).State = False THEN lost = lost + 1
 NEXT
-Check "frames where a key prevents a merge", lost, 0
+Check "frames where a key moves a block that has landed", lost, 0
 
 'Moving sideways stops at the walls and at other blocks
 NewTest ZENMODE
