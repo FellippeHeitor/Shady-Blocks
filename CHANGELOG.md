@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.1 (unreleased)
+
+### Fixes
+- Moving a block over a neighbouring stack at the last moment could make it sink in and delete the block on top.
+- Leaving the menu open for about 10 minutes made the next game end as soon as it started.
+- In very rare cases a block could get an invalid column or shade.
+- With sound off, the danger warning and its music didn't show up. The alarm now follows the Sound setting, the music follows Music, and the warning is always shown.
+- The "GET READY" countdown made noise even with sound off.
+- Closing the window lost any new highscores. Scores are now saved after every game, and settings as soon as they change.
+- A key pressed while blocks were merging, or while a new block was appearing, was ignored. It now applies to the next block.
+- The end screen animation was misaligned on small displays.
+
+### Changes
+- The mouse works in menus and on the end screen.
+- "Cancel" is now preselected when resetting highscores.
+- Sounds and images moved to the `assets` folder.
+
 ## 1.0
 
 - Fixed: Disabling music through settings didn't stop the music. Duh.
