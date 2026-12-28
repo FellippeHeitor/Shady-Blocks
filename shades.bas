@@ -557,6 +557,13 @@ SUB MoveBlock
             Board(CurrentRow, CurrentColumn).Shade = CurrentShade
         END IF
 
+        IF DemoMode AND Board(12, CurrentColumn).State THEN
+            'The menu demo filled a column: start over with an empty board
+            ERASE Board
+            RedrawBoard
+            EXIT SUB
+        END IF
+
         IF Board(12, CurrentColumn).State = True AND Board(12, CurrentColumn).Shade <> Board(11, CurrentColumn).Shade THEN
             GameOver = True
             EXIT DO
