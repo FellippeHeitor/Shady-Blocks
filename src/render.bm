@@ -240,6 +240,7 @@ SUB DrawLogo
         WriteText MID$("SHADY", i, 1), Left + (i - 1) * (TileSize + 8) + TileSize / 2, 130 + (TileSize - 41) / 2, TITLEFONT, 0, Ink
     NEXT i
     WriteCentered "BLOCKS", 240, LOGOFONT
+    WriteCentered "a skyline puzzle", 346, TEXTFONT
 END SUB
 
 FUNCTION MenuItemY& (Item AS LONG)

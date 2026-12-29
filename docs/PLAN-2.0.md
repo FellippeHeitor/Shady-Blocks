@@ -36,9 +36,9 @@ Starting values, to be tuned by playing: speed that rises every 10 lines or 60 b
 - Fill mode ends when a column reaches the top, with points for how full the board is, and no "YOU WIN!" (done: 10 points for each cell).
 - The trial's sound works on his phone: Safari, iOS 27.
 
-- The new name is Shady Blocks. It shows in the game; the app, the files and the repository still have the old one.
+- The new name is Shady Blocks, with the subtitle "a skyline puzzle". It shows in the game; the app, the files and the repository still have the old one.
 
-- He likes Crowd Hammer (Normal) best, and had little feeling for the other songs and the effects. They were replaced to match it: dark, earthy, A or E minor. `tools/make_sounds.js` makes the effects. His verdict on the new ones is still to come.
+- He likes Crowd Hammer (Normal) best, and had little feeling for the other songs and the effects. They were replaced to match it: dark, earthy, A or E minor. `tools/make_sounds.js` makes the effects. He likes the new ones.
 - The end screen says "Sky scraped!".
 - It runs smoothly on his phone, as of the version before the new look. Add `&fps` to the link for a frame meter.
 - The look goes from sunset to night, with new fonts, menus, effects and colors (done: `src/look.bm`, `src/effects.bm`). Blocks are pieces of buildings, and shade k has k of its 5 windows lit. Effects follow the clock and never use `RND`, so they can't change a game.

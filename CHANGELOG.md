@@ -2,7 +2,7 @@
 
 ## 2.0 (unreleased)
 
-- New name: Shady Blocks.
+- New name: Shady Blocks, a skyline puzzle.
 - A completely new look. Blocks are pieces of buildings at dusk: the darker the shade, the more windows are lit. The sun goes down as you play, and it is night after 120 blocks.
 - New fonts, menus, score, end screen and warnings, always sharp at the size of the window.
 - Effects: blocks slide sideways, land with a bounce and leave a trail when dropped. Merges and rows throw sparks and show their points.
