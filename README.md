@@ -4,6 +4,8 @@
 
 ![The menu, a game at sunset and the same game at night](https://raw.githubusercontent.com/FellippeHeitor/Shady-Blocks/master/docs/screenshot.png)
 
+**[Play it in your browser](https://qbjs.org/?mode=auto&src=https://raw.githubusercontent.com/FellippeHeitor/Shady-Blocks/6bfb2cbeafd7ed20d81474d2a51a2bdfadf65655/web/shadyblocks-web.zip)**, on a computer or a phone, or [download it](https://github.com/FellippeHeitor/Shady-Blocks/releases/latest) for Windows, macOS or Linux.
+
 Written in [QB64](https://www.qb64phoenix.com/), for Windows, macOS, Linux and the browser. It began as *Cloned Shades*, a clone of *Shades* by UOVO for iOS.
 
 ## How to play
