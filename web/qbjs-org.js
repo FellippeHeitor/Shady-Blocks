@@ -13,10 +13,10 @@ if (!window.ShadesPage) {
     const page = document.body.appendChild(document.createElement("div"));
     page.id = "shades-page";
     page.style.cssText = "position: fixed; inset: 0; z-index: 999; background: #222;";
-    // The long songs are played while they download, from the 1.1 release's files
-    const SONGS = "https://raw.githubusercontent.com/FellippeHeitor/Cloned-Shades/9d90e42b061ce63b7bf25d2dbd61c02c2929bf5e/";
+    // The songs are played while they download, from the commit that added them
+    const SONGS = "https://raw.githubusercontent.com/FellippeHeitor/Cloned-Shades/ac0f2e4b286b95804225e145bc7d19d5e852d4b0/";
     const open = QB.func__SndOpen;
-    QB.func__SndOpen = name => open.call(QB, /Water_Prelude|Crowd_Hammer|Upbeat_Forever/.test(name) ? SONGS + name : name);
+    QB.func__SndOpen = name => open.call(QB, /\/music\//.test(name) ? SONGS + name : name);
     // The game starts by itself there, but browsers only allow sound after a tap
     const blocked = new Set(), play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function () {

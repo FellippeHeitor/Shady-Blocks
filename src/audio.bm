@@ -1,26 +1,28 @@
 'Sound effects follow the Sound setting and songs follow the Music setting.
 
 SUB LoadSounds
+    'The effects are made by tools/make_sounds.js, already as loud as they should be
     DIM i AS LONG
 
-    LineSound = _SNDOPEN("assets/line.ogg", "SYNC")
-    GameOverSound = _SNDOPEN("assets/gameover.ogg", "SYNC")
-    Whistle = _SNDOPEN("assets/whistle.ogg", "SYNC,VOL")
-    IF Whistle THEN _SNDVOL Whistle, 0.02
-    Alarm = _SNDOPEN("assets/alarm.ogg", "SYNC")
-    ShockSound = _SNDOPEN("assets/shock.ogg", "SYNC")
+    LineSound = _SNDOPEN("assets/sounds/row.flac", "SYNC")
+    GameOverSound = _SNDOPEN("assets/sounds/gameover.flac", "SYNC")
+    AppearSound = _SNDOPEN("assets/sounds/appear.flac", "SYNC")
+    Alarm = _SNDOPEN("assets/sounds/danger.flac", "SYNC")
+    MistakeSound = _SNDOPEN("assets/sounds/mistake.flac", "SYNC")
+    TickSound = _SNDOPEN("assets/sounds/tick.flac", "SYNC")
+    ChooseSound = _SNDOPEN("assets/sounds/choose.flac", "SYNC")
 
     FOR i = 1 TO 3
-        DropSound(i) = _SNDOPEN("assets/drop" + TRIM$(i) + ".ogg", "SYNC")
+        DropSound(i) = _SNDOPEN("assets/sounds/drop" + TRIM$(i) + ".flac", "SYNC")
     NEXT i
     FOR i = 1 TO 4
-        SplashSound(i) = _SNDOPEN("assets/water" + TRIM$(i) + ".ogg", "SYNC")
+        MergeSound(i) = _SNDOPEN("assets/sounds/merge" + TRIM$(i) + ".flac", "SYNC")
     NEXT i
 
-    Songs(ZENSONG) = _SNDOPEN("assets/Water_Prelude.ogg", "SYNC,VOL")
-    Songs(NORMALSONG) = _SNDOPEN("assets/Crowd_Hammer.ogg", "SYNC,VOL")
-    Songs(FLASHSONG) = _SNDOPEN("assets/Upbeat_Forever.ogg", "SYNC,VOL")
-    Songs(DANGERSONG) = _SNDOPEN("assets/quick.ogg", "SYNC,VOL")
+    Songs(ZENSONG) = _SNDOPEN("assets/music/Double_Drift.mp3", "SYNC,VOL")
+    Songs(NORMALSONG) = _SNDOPEN("assets/music/Crowd_Hammer.ogg", "SYNC,VOL")
+    Songs(FLASHSONG) = _SNDOPEN("assets/music/Perigrine_Grandeur.mp3", "SYNC,VOL")
+    Songs(DANGERSONG) = _SNDOPEN("assets/music/Monkoto.mp3", "SYNC,VOL")
 END SUB
 
 SUB PlaySound (Handle AS LONG)

@@ -1,21 +1,26 @@
-"Run Amok" (quick.ogg) Kevin MacLeod (incompetech.com) 
-Licensed under Creative Commons: By Attribution 3.0
-http://creativecommons.org/licenses/by/3.0/
+Songs (assets/music)
 
-"Water Prelude" (Water_Prelude.ogg) Kevin MacLeod (incompetech.com) 
-Licensed under Creative Commons: By Attribution 3.0
-http://creativecommons.org/licenses/by/3.0/
-
-"Crowd Hammer" (Crowd_Hammer.ogg) Kevin MacLeod (incompetech.com)
+"Crowd Hammer" Kevin MacLeod (incompetech.com)
 Licensed under Creative Commons: By Attribution 3.0 License
 http://creativecommons.org/licenses/by/3.0/
 
-"Upbeat Forever" (Upbeat_Forever.ogg) Kevin MacLeod (incompetech.com)
-Licensed under Creative Commons: By Attribution 3.0 License
-http://creativecommons.org/licenses/by/3.0/
+"Double Drift" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+Changes: volume adjusted
 
-Sound effects (*.ogg)
-http://www.freesfx.co.uk
+"Perigrine Grandeur" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+Changes: volume adjusted
+
+"Monkoto" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+Changes: volume adjusted
+
+Sound effects (assets/sounds)
+Made for this game by tools/make_sounds.js, under the same licence as its code
 
 Fonts (assets/fonts)
 "Righteous" by Astigmatic (Righteous-Regular.ttf)

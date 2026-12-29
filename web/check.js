@@ -8,7 +8,7 @@ const { spawn } = require("child_process");
 const [dir, shots] = process.argv.slice(2);
 const chromePath = [process.env.CHROME, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     "/usr/bin/google-chrome", "/usr/bin/chromium"].find(p => p && fs.existsSync(p));
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".woff2": "font/woff2", ".ttf": "font/ttf", ".ogg": "audio/ogg" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".woff2": "font/woff2", ".ttf": "font/ttf", ".ogg": "audio/ogg", ".mp3": "audio/mpeg", ".flac": "audio/flac" };
 const S = { INMENU: 1, COUNTDOWN: 2, SPAWNING: 3, FALLING: 4, MERGING: 5, CLEARING: 6, ENDSCREEN: 7 }; // as in src/types.bi
 const wait = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -109,7 +109,7 @@ async function desktop() {
         report(await p.until("State === " + S.ENDSCREEN, 8000), "the game ends when it reaches the top"); await wait(500); await p.shot("end");
         const best = await p.inside("Score"); await p.click(300, 400); report(await p.until("State === " + S.INMENU), "a click leaves the end screen");
         const sounds = await played(p), names = await p.run("Object.keys(__heard)"), effects = await p.run("Platform.effectsPlayed"), heard = n => names.some(a => a.startsWith(n));
-        for (const n of ["Water_Prelude", "Crowd_Hammer", "quick"]) if (!heard(n)) report(false, n + " was played");
+        for (const n of ["Double_Drift", "Crowd_Hammer", "Monkoto"]) if (!heard(n)) report(false, n + " was played");
         report(sounds.every(a => !a.error), "songs play", names.join(" "));
         report(effects > 10 && sounds.length < 12, "effects play from memory, without new players", `${effects} effects, ${sounds.length} players`);
         await p.open(); await p.click(300, 400); await p.until("State === " + S.INMENU, 9000);

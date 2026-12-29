@@ -78,7 +78,7 @@ const Platform = window.ShadesPlatform || (function () { // only once, even if t
     const openSound = QB.func__SndOpen, playCopy = QB.sub__SndPlayCopy, setVolume = QB.sub__SndVol;
     QB.func__SndOpen = async function (name) {
         const sound = await openSound.apply(QB, arguments);
-        if (!/Water_Prelude|Crowd_Hammer|Upbeat_Forever|quick/.test(name)) decode(name).then(effect => effects.set(sound, effect), e => console.warn(name + ": " + e.message));
+        if (!/\/music\//.test(name)) decode(name).then(effect => effects.set(sound, effect), e => console.warn(name + ": " + e.message));
         return sound;
     };
     QB.sub__SndVol = function (sound, volume) { volumes.set(sound, volume); return setVolume.apply(QB, arguments); };

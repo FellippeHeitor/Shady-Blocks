@@ -46,6 +46,23 @@ FIXES = [
     ("        DropBlock\n", "        DropBlock\n        IF GameEnded THEN EXIT DO\n"),
 ]
 
+# The sounds were all replaced. Each new one has to play when the old one did.
+SOUNDS = {"line": "row", "whistle": "appear", "alarm": "danger", "shock": "mistake", "water1": "merge1", "water2": "merge2",
+    "water3": "merge3", "water4": "merge4", "Water_Prelude": "Double_Drift", "Upbeat_Forever": "Perigrine_Grandeur", "quick": "Monkoto"}
+ADDED = {"tick", "choose"} # the old menus were silent
+
+def same_names(trace):
+    """The trace with only the names of the sounds, as they are called now"""
+    out = []
+    for line in trace:
+        if line[:1] != " ":
+            what, file = line.split()[:2]
+            name = os.path.splitext(os.path.basename(file))[0]
+            if name in ADDED: continue
+            line = what + " " + SOUNDS.get(name, name)
+        out.append(line)
+    return out
+
 TRACE = r'''
 SUB TraceFrame
     DIM p AS LONG, r AS LONG, c AS LONG, s AS STRING
@@ -193,7 +210,7 @@ def main():
             r = subprocess.run([qb, "-q", "-x", source, "-o", os.path.join(work, name)], cwd=os.path.dirname(qb), capture_output=True, text=True)
             if not os.path.exists(os.path.join(work, name)): sys.exit(name + " doesn't compile:\n" + r.stdout + r.stderr)
         key = hashlib.sha256(testable(old).encode("latin1") + str(a.frames).encode())
-        for f in [qb] + [os.path.join(ROOT, "assets", f) for f in sorted(os.listdir(os.path.join(ROOT, "assets"))) if f.endswith(".ogg")]: key.update(open(f, "rb").read())
+        for f in [qb]: key.update(open(f, "rb").read())
         kept = os.path.join(tempfile.gettempdir(), f"cloned-shades-compare-{os.getuid()}-{key.hexdigest()[:24]}.pickle")
         runs = {} if a.fresh or not os.path.exists(kept) else pickle.load(open(kept, "rb"))
         jobs = [(n, s) for s in range(1, a.seeds + 1) for n in ("old", "new") if (n, s) not in runs]
@@ -213,6 +230,7 @@ def main():
         bad = 0
         for s in range(1, a.seeds + 1):
             (t1, f1, e1), (t2, f2, e2) = runs["old", s], runs["new", s]
+            t1, t2 = same_names(t1), same_names(t2)
             frames = [l.split() for l in t2 if l[:1] == " "]
             what = f"{len(frames)} frames, best score {max([int(l[1]) for l in frames] or [0])}, {max([int(l[2]) for l in frames] or [0])} merges, {max([int(l[3]) for l in frames] or [0])} lines, {len(t2) - len(frames)} sounds"
             if t1 == t2 and f1 == f2 and frames and not e1 + e2: print(f"PASS  seed {s}: {what}"); continue
@@ -221,8 +239,8 @@ def main():
             for i in range(max(len(t1), len(t2))):
                 l1, l2 = (t[i] if i < len(t) else "(ended)" for t in (t1, t2))
                 if l1 != l2: print("      old " + l1 + "\n      new " + l2); break
-        heard = {l.split()[1].split("/")[1] for (n, _), run in runs.items() if n == "new" for l in run[0] if l[:1] != " "}
-        missing = sorted({f for f in os.listdir(os.path.join(ROOT, "assets")) if f.endswith(".ogg")} - heard)
+        heard = {l.split()[1].split("/")[2] for (n, _), run in runs.items() if n == "new" for l in run[0] if l[:1] != " "}
+        missing = sorted({f for d in ("music", "sounds") for f in os.listdir(os.path.join(ROOT, "assets", d))} - heard)
         print("Every sound and song was played" if not missing else "Never played, so less well covered: " + ", ".join(missing))
         sys.exit(1 if bad else 0)
 main()

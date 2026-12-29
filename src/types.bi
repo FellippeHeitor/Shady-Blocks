@@ -42,7 +42,7 @@ CONST MaxMenuItems = 5
 
 'Songs: elements of Songs()
 CONST ZENSONG = 1, NORMALSONG = 2, FLASHSONG = 3, DANGERSONG = 4
-CONST MENUVOLUME = .2, GAMEVOLUME = .3, DANGERVOLUME = .8
+CONST MENUVOLUME = .2, GAMEVOLUME = .3, DANGERVOLUME = .45
 
 'Colors: values of Settings.ColorMode are 0 to Themes - 1. In Theme(), 1 to 5 are the blocks.
 CONST Themes = 5, ThemeColors = 10
@@ -138,7 +138,7 @@ DIM SHARED LandedAt AS DOUBLE, LandedRow AS LONG, LandedColumn AS LONG
 DIM SHARED SettledAt AS DOUBLE, SettlingRow AS LONG
 
 'Sounds -----------------------------------------------------------------
-DIM SHARED DropSound(1 TO 3) AS LONG, SplashSound(1 TO 4) AS LONG
-DIM SHARED LineSound AS LONG, Whistle AS LONG, Alarm AS LONG
-DIM SHARED ShockSound AS LONG, GameOverSound AS LONG
+DIM SHARED DropSound(1 TO 3) AS LONG, MergeSound(1 TO 4) AS LONG 'for each shade
+DIM SHARED LineSound AS LONG, MistakeSound AS LONG, Alarm AS LONG, GameOverSound AS LONG
+DIM SHARED AppearSound AS LONG, TickSound AS LONG, ChooseSound AS LONG
 DIM SHARED Songs(1 TO 4) AS LONG

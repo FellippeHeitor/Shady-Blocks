@@ -286,7 +286,7 @@ SUB DrawEndScreen
     IF Modes(GameMode).AvoidMerges THEN
         WriteText TRIM$(INT(FilledCells& * 100 / (Rows * Columns))) + "% filled!", Middle, Top + 48, TITLEFONT, 0, Theme(1)
     ELSE
-        WriteText "Lights out!", Middle, Top + 48, TITLEFONT, 0, Theme(1)
+        WriteText "Sky scraped!", Middle, Top + 48, TITLEFONT, 0, Theme(1)
     END IF
     WriteText "SCORE", Middle, Top + 124, SMALLFONT, 0, Fade~&(White, 170)
     WriteText TRIM$(Score), Middle, Top + 154, LOGOFONT, 0, White

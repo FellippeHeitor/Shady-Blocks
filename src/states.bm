@@ -116,7 +116,7 @@ END SUB
 
 SUB SpawnBlock
     StartBlock
-    PlaySound Whistle
+    PlaySound AppearSound
     BarFrames = 0
     KeepPointerForNextBlock
     SetState SPAWNING
@@ -205,9 +205,9 @@ SUB StartMerge
     ScoreMerge
     MergeEffect Score - Before
     IF Modes(GameMode).AvoidMerges THEN
-        PlaySound ShockSound
+        PlaySound MistakeSound
     ELSEIF InGame THEN
-        PlaySound SplashSound(CurrentShade)
+        PlaySound MergeSound(CurrentShade)
     END IF
     SetState MERGING
     TickMerge
@@ -242,7 +242,7 @@ SUB ClearNextLine
     ScoreLine
     LineEffect Score - Before
     IF Modes(GameMode).AvoidMerges THEN
-        PlaySound ShockSound
+        PlaySound MistakeSound
     ELSEIF InGame THEN
         PlaySound LineSound
     END IF
@@ -263,7 +263,7 @@ END SUB
 
 SUB CheckDanger
     'When a pile is about to reach the top, the player needs to think faster, so our
-    'soothing song is replaced by a fast paced circus-like melody.
+    'soothing song is replaced by a faster and tenser one.
     'The alarm follows the Sound setting and the song follows the Music setting. The
     'visual warning is always shown.
     IF InGame = False THEN EXIT SUB
@@ -398,9 +398,10 @@ FUNCTION BestText$ (Best AS LONG)
 END FUNCTION
 
 SUB TickMenu
-    DIM k AS STRING
+    DIM k AS STRING, Before AS LONG
 
     IF StateTicks > 0 THEN
+        Before = MenuChoice
         k = MenuKey$
         SELECT CASE k
             CASE ArrowKey$("P")
@@ -420,6 +421,7 @@ SUB TickMenu
                     EXIT SUB
                 END IF
         END SELECT
+        IF MenuChoice <> Before THEN PlaySound TickSound
     END IF
     StateTicks = StateTicks + 1
 
@@ -429,6 +431,7 @@ SUB TickMenu
 END SUB
 
 SUB ChooseItem (Item AS LONG)
+    PlaySound ChooseSound
     SELECT CASE CurrentMenu
         CASE MAINMENU
             SELECT CASE Item
@@ -466,6 +469,7 @@ SUB ChooseSetting (Item AS LONG)
     SELECT CASE Item
         CASE 1
             Settings.SoundOn = -1 - Settings.SoundOn
+            PlaySound ChooseSound 'when it has just been turned on
         CASE 2
             Settings.MusicOn = -1 - Settings.MusicOn
             IF Settings.MusicOn THEN PlaySong ZENSONG, MENUVOLUME ELSE StopSong ZENSONG
