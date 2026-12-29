@@ -45,6 +45,7 @@ FUNCTION TicksPerSecond&
 END FUNCTION
 
 SUB Tick
+    IF PausedAnimation& THEN EXIT SUB
     SELECT CASE State
         CASE LOADING: StartMerge 'the intro
         CASE INMENU: TickMenu
@@ -167,8 +168,25 @@ SUB TickFall
     MoveBlock
 END SUB
 
+FUNCTION PausedAnimation&
+    'Merges and lines can be paused too. Anything else the player does meanwhile is kept
+    'for the next block. After the last block there is nothing left to pause.
+    PausedAnimation& = False
+    IF InGame = False OR GameOver THEN EXIT FUNCTION
+    IF State <> MERGING AND State <> CLEARING THEN EXIT FUNCTION
+    KeepLastKey
+    SavePointer
+    IF PendingKey <> CHR$(27) AND PauseAsked = False THEN EXIT FUNCTION
+    PauseGame
+    PausedAnimation& = True
+END FUNCTION
+
 SUB PauseGame
     PauseAsked = False
+    PendingKey = ""
+    SavedEvents = 0
+    PausedState = State
+    PausedTicks = StateTicks
     StopGameSongs
     OpenMenu PAUSEMENU, 1
 END SUB
@@ -465,8 +483,9 @@ SUB ChooseItem (Item AS LONG)
             ELSE
                 PlayGameSong
                 ForgetPointer 'what it did since is not known
-                SetState FALLING
-                MoveBlock
+                SetState PausedState
+                StateTicks = PausedTicks
+                IF State = FALLING THEN MoveBlock
             END IF
     END SELECT
 END SUB

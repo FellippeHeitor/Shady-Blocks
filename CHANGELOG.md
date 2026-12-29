@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: the game could not be paused while blocks merged or a row was cleared. Resuming carries on from the same point.
+
 ## 2.0
 
 - New name: Shady Blocks, a skyline puzzle. The program, the macOS app and the downloads are renamed too, and there is a new icon.

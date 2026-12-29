@@ -19,18 +19,18 @@ SUB ReadPointer
     'every SwipeStep. Holding still speeds up the block instead, until the release.
     'A tap on the button in the corner pauses the game.
     'Every event counts, so a quick swipe during an animation moves the next block.
+    DIM i AS LONG
+
+    FOR i = 1 TO SavedEvents
+        PointerX = SavedX(i)
+        PointerY = SavedY(i)
+        PointerEvent SavedButton(i)
+    NEXT i
+    SavedEvents = 0
     DO WHILE _MOUSEINPUT
         PointerX = _MOUSEX / Zoom
-        IF _MOUSEBUTTON(1) = 0 THEN
-            IF Pointer = PRESSED AND PressedPause <> 0 AND HeldTicks < HoldTicks AND OnPauseButton& <> 0 THEN PauseAsked = True
-            ForgetPointer
-        ELSEIF Pointer = RELEASED THEN
-            Pointer = PRESSED
-            SwipeX = PointerX
-            PressedPause = OnPauseButton&
-        ELSE
-            FollowPointer
-        END IF
+        PointerY = _MOUSEY / Zoom
+        PointerEvent _MOUSEBUTTON(1)
     LOOP
     IF Pointer = PRESSED THEN
         HeldTicks = HeldTicks + 1
@@ -38,9 +38,55 @@ SUB ReadPointer
     END IF
 END SUB
 
+SUB PointerEvent (Button AS LONG)
+    IF Button = 0 THEN
+        IF Pointer = PRESSED AND PressedPause <> 0 AND HeldTicks < HoldTicks AND OnPauseButton& <> 0 THEN PauseAsked = True
+        ForgetPointer
+    ELSEIF Pointer = RELEASED THEN
+        Pointer = PRESSED
+        SwipeX = PointerX
+        PressedPause = OnPauseButton&
+    ELSE
+        FollowPointer
+    END IF
+END SUB
+
+SUB SavePointer
+    'During an animation only the pause button works. The rest is saved for ReadPointer,
+    'which moves the next block with it.
+    DIM WasDown AS LONG, Button AS LONG
+
+    WasDown = False
+    IF SavedEvents > 0 THEN
+        IF SavedButton(SavedEvents) <> 0 THEN WasDown = True
+    ELSEIF Pointer <> RELEASED THEN
+        WasDown = True
+    END IF
+    DO WHILE _MOUSEINPUT
+        PointerX = _MOUSEX / Zoom
+        PointerY = _MOUSEY / Zoom
+        Button = _MOUSEBUTTON(1)
+        IF Button <> 0 AND WasDown = False THEN
+            PressedPause = OnPauseButton&
+            HeldTicks = 0
+        ELSEIF Button = 0 AND WasDown THEN
+            IF PressedPause <> 0 AND HeldTicks < HoldTicks AND OnPauseButton& <> 0 THEN PauseAsked = True
+        END IF
+        IF Button <> 0 OR WasDown THEN
+            'If there are too many, the last one matters most
+            IF SavedEvents < MaxSavedEvents THEN SavedEvents = SavedEvents + 1
+            SavedX(SavedEvents) = PointerX
+            SavedY(SavedEvents) = PointerY
+            SavedButton(SavedEvents) = Button
+        END IF
+        WasDown = False
+        IF Button <> 0 THEN WasDown = True
+    LOOP
+END SUB
+
 FUNCTION OnPauseButton&
     OnPauseButton& = False
-    IF PointerX >= CanvasWidth - PauseButtonSize AND _MOUSEY / Zoom <= PauseButtonSize THEN OnPauseButton& = True
+    IF PointerX >= CanvasWidth - PauseButtonSize AND PointerY <= PauseButtonSize THEN OnPauseButton& = True
 END FUNCTION
 
 SUB FollowPointer

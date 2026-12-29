@@ -48,18 +48,18 @@ SUB DefineExcerpts
     Src "CONST HoldSpeed = 30 'per tick"
     Src "CONST SwipeStep = 96 'for each column"
     Src "CONST StillRange = 16 'moving more than this is a swipe"
-    SrcAt "types.bi", 45
+    SrcAt "types.bi", 46
     Src "CONST MENUVOLUME = .2, GAMEVOLUME = .3, DANGERVOLUME = .45"
-    SrcAt "types.bi", 60
+    SrcAt "types.bi", 61
     Src "'Going up a level, which makes blocks fall faster"
     Src "CONST LevelUpBlocks = 60, LevelUpLines = 10"
     Src "CONST MaxSpeed = 30"
-    SrcAt "types.bi", 73
+    SrcAt "types.bi", 74
     Src "TYPE BoardType"
     Src "    State AS LONG 'True if there is a block"
     Src "    Shade AS LONG"
     Src "END TYPE"
-    SrcAt "types.bi", 78
+    SrcAt "types.bi", 79
     Src "TYPE ModeType"
     Src "    Speed AS LONG 'how much a block falls per tick at level 1"
     Src "    SpeedUp AS LONG 'percent of Speed added by each level"
@@ -72,7 +72,7 @@ SUB DefineExcerpts
     Src "    LinePoints AS LONG"
     Src "    FillPoints AS LONG 'at the end, for each cell with a block"
     Src "END TYPE"
-    SrcAt "types.bi", 107
+    SrcAt "types.bi", 108
     Src "DIM SHARED Board(1 TO 12, 1 TO 4) AS BoardType"
     SrcAt "board.bm", 1
     Src "'The rules of the game. Nothing here draws, plays sounds or reads the keyboard, so"
@@ -297,6 +297,7 @@ SUB DefineExcerpts
     Src "    END SELECT"
     SrcAt "states.bm", 47
     Src "SUB Tick"
+    SrcAt "states.bm", 49
     Src "    SELECT CASE State"
     Src "        CASE LOADING: StartMerge 'the intro"
     Src "        CASE INMENU: TickMenu"
@@ -307,25 +308,25 @@ SUB DefineExcerpts
     Src "        CASE CLEARING: TickLine"
     Src "        CASE ENDSCREEN: TickEndScreen"
     Src "    END SELECT"
-    SrcAt "states.bm", 176
+    SrcAt "states.bm", 194
     Src "SUB MoveBlock"
-    SrcAt "states.bm", 179
+    SrcAt "states.bm", 197
     Src "    Distance = INT(FallSpeed + FallPart)"
     Src "    FallPart = FallSpeed + FallPart - Distance"
-    SrcAt "states.bm", 182
+    SrcAt "states.bm", 200
     Src "    Result = StepBlock&(Distance)"
-    SrcAt "states.bm", 188
+    SrcAt "states.bm", 206
     Src "    IF Result = BLOCKTOPPEDOUT THEN"
     Src "        GameOver = True"
     Src "        AfterLanding"
     Src "    ELSE"
     Src "        BarFrames = BarFrames + 1"
     Src "    END IF"
-    SrcAt "states.bm", 201
+    SrcAt "states.bm", 219
     Src "SUB StartMerge"
-    SrcAt "states.bm", 216
+    SrcAt "states.bm", 234
     Src "        PlaySound MergeSound(CurrentShade)"
-    SrcAt "states.bm", 222
+    SrcAt "states.bm", 240
     Src "SUB TickMerge"
     Src "    IF StateTicks <= MergeSteps THEN"
     Src "        StateTicks = StateTicks + 1"
@@ -335,9 +336,9 @@ SUB DefineExcerpts
     Src "    CheckDanger"
     Src "    StartMerge"
     Src "END SUB"
-    SrcAt "states.bm", 270
+    SrcAt "states.bm", 288
     Src "SUB CheckDanger"
-    SrcAt "states.bm", 277
+    SrcAt "states.bm", 295
     Src "    IF BoardInDanger& THEN"
     Src "        IF InDanger = False THEN"
     Src "            PlaySound Alarm"
@@ -346,15 +347,15 @@ SUB DefineExcerpts
     Src "            PlayGameSong"
     Src "            DangerStart = Seconds#"
     Src "        END IF"
-    SrcAt "states.bm", 353
+    SrcAt "states.bm", 371
     Src "SUB FillMenu"
-    SrcAt "states.bm", 364
+    SrcAt "states.bm", 382
     Src "            MenuTitle = " + CHR$(34) + "Classic" + CHR$(34) + ""
     Src "            AddItem " + CHR$(34) + "Zen" + CHR$(34) + ", " + CHR$(34) + "Slow and quiet" + CHR$(34) + ", Highscore&(ZENMODE)"
     Src "            AddItem " + CHR$(34) + "Normal" + CHR$(34) + ", " + CHR$(34) + "Think a little faster" + CHR$(34) + ", Highscore&(NORMALMODE)"
     Src "            AddItem " + CHR$(34) + "Flash" + CHR$(34) + ", " + CHR$(34) + "Can you believe your eyes?" + CHR$(34) + ", Highscore&(FLASHMODE)"
     Src "            AddItem " + CHR$(34) + "Back" + CHR$(34) + ", " + CHR$(34) + "" + CHR$(34) + ", 0"
-    SrcAt "states.bm", 394
+    SrcAt "states.bm", 412
     Src "SUB AddItem (Text AS STRING, Info AS STRING, Best AS LONG)"
     Src "    MenuSize = MenuSize + 1"
     Src "    MenuText(MenuSize) = Text"
@@ -707,9 +708,9 @@ SUB DefineExcerpts
     Src "    IF PendingKey = " + CHR$(34) + "" + CHR$(34) + " THEN GameKey$ = INKEY$ ELSE GameKey$ = PendingKey"
     Src "    PendingKey = " + CHR$(34) + "" + CHR$(34) + ""
     Src "END FUNCTION"
-    SrcAt "input.bm", 46
+    SrcAt "input.bm", 92
     Src "SUB FollowPointer"
-    SrcAt "input.bm", 54
+    SrcAt "input.bm", 100
     Src "    DO WHILE PointerX - SwipeX >= SwipeStep"
     Src "        IF MoveSideways&(1) = False THEN EXIT DO"
     Src "        SwipeX = SwipeX + SwipeStep"
@@ -720,16 +721,16 @@ SUB DefineExcerpts
     Src "    LOOP"
     Src "    'Where the block can't go any further the starting point stays with the finger, so"
     Src "    'that turning back takes a single step"
-    SrcAt "input.bm", 126
+    SrcAt "input.bm", 172
     Src "SUB KeepLastKey"
-    SrcAt "input.bm", 132
+    SrcAt "input.bm", 178
     Src "    DO"
     Src "        k = INKEY$"
     Src "        IF k = ArrowKey$(" + CHR$(34) + "K" + CHR$(34) + ") OR k = ArrowKey$(" + CHR$(34) + "M" + CHR$(34) + ") OR k = CHR$(27) THEN PendingKey = k"
     Src "    LOOP UNTIL k = " + CHR$(34) + "" + CHR$(34) + ""
-    SrcAt "input.bm", 138
+    SrcAt "input.bm", 184
     Src "FUNCTION MenuItemAt& (WindowX AS LONG, WindowY AS LONG)"
-    SrcAt "input.bm", 144
+    SrcAt "input.bm", 190
     Src "    FOR Item = 1 TO MenuSize"
     Src "        IF WindowY / Zoom >= MenuItemY&(Item) AND WindowY / Zoom < MenuItemY&(Item) + MenuItemHeight THEN"
     Src "            IF MenuAvailable(Item) THEN MenuItemAt& = Item"

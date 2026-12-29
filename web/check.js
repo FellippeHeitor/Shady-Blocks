@@ -99,6 +99,8 @@ async function desktop() {
         const cell = "((r, c, s) => { const b = QB.arrayValue(Board, [r, c]).value; b.State = s ? -1 : 0; b.Shade = s; })";
         await p.inside(`for (let r = 1; r <= 12; r++) for (let c = 1; c <= 4; c++) ${cell}(r, c, 0); for (const [c, s] of [[1, 3], [2, 3], [3, 3], [4, 2]]) ${cell}(1, c, s); CurrentColumn = 4; CurrentShade = 2; FallSpeed = 64; 0`);
         const lines = await p.inside("TotalLines"); report(await p.until("State === " + S.MERGING), "blocks merge"); await wait(200); await p.shot("merging");
+        await p.key("Escape", 27); report(await p.until("CurrentMenu === 5 && State === 1", 300), "ESC pauses a merge"); await wait(300);
+        await p.key("Escape", 27); report(await p.inside("State") === S.MERGING && await p.inside("StateTicks") > 5, "which goes on where it was", "tick " + await p.inside("StateTicks"));
         report(await p.until("State === " + S.CLEARING), "into a full line"); await wait(200); await p.shot("clearing");
         report(await p.until("TotalLines > " + lines) && await p.inside("QB.arrayValue(Board, [1, 1]).value.State") === 0, "which is cleared");
         await p.until("State === " + S.FALLING); await p.inside("LevelBlocks = 59; FallSpeed = 64; 0");
@@ -171,6 +173,12 @@ async function phone(alone) {
         // Pause button, and the end of Fill mode
         await start(1); await tap(357, 143); report(await p.until("CurrentMenu === 5 && State === 1"), "phone: the button pauses the game"); await p.shot("phone-pause");
         await tap(...await p.item(1)); report(await p.until("State === 4"), "phone: a tap resumes it");
+        // The same during a merge, and a swipe then is for the next block
+        const merge = async () => { await start(1); await p.inside("{ const b = QB.arrayValue(Board, [1, 1]).value; b.State = -1; b.Shade = 1; } CurrentShade = 1; FallSpeed = 64; 0"); await p.until("State === " + S.MERGING); };
+        await merge(); await tap(357, 143); report(await p.until("CurrentMenu === 5 && State === 1", 300), "phone: the button pauses a merge");
+        await tap(...await p.item(1)); report(await p.until("State === " + S.MERGING, 300), "phone: and a tap resumes it");
+        await merge(); await down(100); await p.slide(100, 165, 100); await up(); const during = await p.inside("State"); await p.inside("QB.func_Rnd = () => 0; 0"); await p.until("State === 4 && !BlockPut"); await wait(150);
+        report(during === S.MERGING && await p.inside("CurrentColumn") === 2, "phone: a swipe during a merge moves the next block", "column " + await p.inside("CurrentColumn"));
         await start(1); await down(361); await up(); report(await p.inside("State") === 4, "phone: a tap below the button doesn't pause");
         await start(1); await tap(357, 143); await p.until("State === 1"); await tap(...await p.item(2)); report(await p.until("CurrentMenu === 1 && !InGame"), "phone: a tap quits it");
         await p.inside("sub_StartGame(4); 0"); await start(1);

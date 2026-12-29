@@ -35,6 +35,7 @@ CONST HoldSpeed = 30 'per tick
 CONST SwipeStep = 96 'for each column
 CONST StillRange = 16 'moving more than this is a swipe
 CONST PauseButtonSize = 110 'the corner where a tap pauses the game
+CONST MaxSavedEvents = 200
 CONST RELEASED = 0, PRESSED = 1, SWIPING = 2 'values of Pointer
 
 CONST MAINMENU = 1, SKILLMENU = 2, SETTINGSMENU = 3, RESETMENU = 4, PAUSEMENU = 5
@@ -126,8 +127,11 @@ DIM SHARED CurrentMenu AS LONG, MenuChoice AS LONG, MenuSize AS LONG
 DIM SHARED MenuTitle AS STRING, MenuText(1 TO 5) AS STRING, MenuAvailable(1 TO 5) AS LONG
 DIM SHARED MenuInfo(1 TO 5) AS STRING, MenuBest(1 TO 5) AS STRING 'shown for the chosen item
 DIM SHARED MouseX AS LONG, MouseY AS LONG, MouseWasDown AS LONG 'when last read by a menu
-DIM SHARED Pointer AS LONG, PointerX AS LONG, SwipeX AS LONG, HeldTicks AS LONG 'see ReadPointer
+DIM SHARED Pointer AS LONG, PointerX AS LONG, PointerY AS LONG, SwipeX AS LONG, HeldTicks AS LONG 'see ReadPointer
 DIM SHARED PressedPause AS LONG, PauseAsked AS LONG
+DIM SHARED PausedState AS LONG, PausedTicks AS LONG 'where to go on after a pause
+DIM SHARED SavedX(1 TO 200) AS LONG, SavedY(1 TO 200) AS LONG, SavedButton(1 TO 200) AS LONG
+DIM SHARED SavedEvents AS LONG 'of the pointer, during an animation: see SavePointer
 DIM SHARED PendingKey AS STRING 'pressed during an animation, for the next block
 DIM SHARED Settings AS SettingsFile, SaveFile AS STRING
 
