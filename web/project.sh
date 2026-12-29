@@ -1,11 +1,11 @@
 #!/bin/sh
-# Packs the game as a QBJS project, web/shades-web.zip, to play on qbjs.org:
+# Packs the game as a QBJS project, web/shadyblocks-web.zip, to play on qbjs.org:
 # https://qbjs.org/?mode=auto&src=<address of the zip>
 # main.bas is the whole source with the two scripts in front, since qbjs.org has its own
 # page. The songs are not in the zip: qbjs-org.js plays them from GitHub.
 set -e
 cd "$(dirname "$0")/.."
-OUT="$PWD/${1:-web/shades-web.zip}"
+OUT="$PWD/${1:-web/shadyblocks-web.zip}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/assets" "$(dirname "$OUT")"

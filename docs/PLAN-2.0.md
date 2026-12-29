@@ -24,7 +24,7 @@ Run them after every change, from the repository folder. The first two can run a
 
 ## 3. Playing it on a phone
 
-`web/project.sh` packs `web/shades-web.zip`. Commit and push it, then open `https://qbjs.org/?mode=auto&src=https://raw.githubusercontent.com/FellippeHeitor/Cloned-Shades/<full commit hash>/web/shades-web.zip`. Use the full hash: GitHub can serve an old file for a few minutes when the link uses a branch name.
+`web/project.sh` packs `web/shadyblocks-web.zip`. Commit and push it, then open `https://qbjs.org/?mode=auto&src=https://raw.githubusercontent.com/FellippeHeitor/Cloned-Shades/<full commit hash>/web/shadyblocks-web.zip`. Use the full hash: GitHub can serve an old file for a few minutes when the link uses a branch name.
 
 ## 4. The new game design
 
@@ -34,7 +34,9 @@ Done, to be tuned by playing:
 - The nth merge of a chain, or nth row from one block, is worth n times its points. Not in Fill, where they are mistakes.
 - Highscores of 2.0 are in 16 new bytes at the end of `shades.dat`. The old ones are kept and not shown.
 
-Next: tuning, then renaming the app, the files and the repository, and the release.
+The app, the files and the downloads have the new name and a new icon. `shades.dat` keeps its name, so old saves work.
+
+Next: tuning, then renaming the repository, and the release.
 
 ## Decided by Fellippe
 
@@ -42,7 +44,7 @@ Next: tuning, then renaming the app, the files and the repository, and the relea
 - Fill mode ends when a column reaches the top, with points for how full the board is, and no "YOU WIN!" (done: 10 points for each cell).
 - The trial's sound works on his phone: Safari, iOS 27.
 
-- The new name is Shady Blocks, with the subtitle "a skyline puzzle". It shows in the game; the app, the files and the repository still have the old one.
+- The new name is Shady Blocks, with the subtitle "a skyline puzzle". Only the repository still has the old one.
 
 - He likes Crowd Hammer (Normal) best, and had little feeling for the other songs and the effects. They were replaced to match it: dark, earthy, A or E minor. `tools/make_sounds.js` makes the effects. He likes the new ones.
 - The end screen says "Sky scraped!".

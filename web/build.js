@@ -7,7 +7,7 @@ const fs = require("fs"), path = require("path"), os = require("os");
 const ROOT = path.dirname(__dirname);
 
 // QBJS takes a single file: put the $INCLUDE files in place
-function source(file = path.join(ROOT, "shades.bas")) {
+function source(file = path.join(ROOT, "shadyblocks.bas")) {
     return fs.readFileSync(file, "latin1").replace(/^\s*'\$INCLUDE:\s*'(.+?)'.*$/gim, (_, name) => source(path.join(path.dirname(file), name)));
 }
 
@@ -26,10 +26,10 @@ async function build(out, qbjs) {
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.copyFileSync(path.join(qbjs, from), target);
     }
-    for (const f of ["index.html", "platform.js"]) fs.copyFileSync(path.join(__dirname, f), path.join(out, f));
+    for (const f of ["index.html", "platform.js", "icon.png"]) fs.copyFileSync(path.join(__dirname, f), path.join(out, f));
     for (const f of ["LICENSE", "credits.txt"]) fs.copyFileSync(path.join(ROOT, f), path.join(out, f));
     fs.writeFileSync(path.join(out, "program.js"), "async function __qbjs_run() {\n" + js + "\n}\n");
-    fs.cpSync(path.join(ROOT, "assets"), path.join(out, "assets"), { recursive: true, filter: f => !/\.ico$|bg\.png$/.test(f) });
+    fs.cpSync(path.join(ROOT, "assets"), path.join(out, "assets"), { recursive: true, filter: f => !/\.ico$|bg\.png$|icon\.png$/.test(f) });
 }
 
 const [out, qbjs] = process.argv.slice(2);

@@ -1,4 +1,4 @@
-# Tests and builds Cloned Shades for Windows, macOS and Linux with QB64 Phoenix Edition.
+# Tests and builds Shady Blocks for Windows, macOS and Linux with QB64 Phoenix Edition.
 # Every push to master and every pull request uploads the builds as workflow artifacts.
 # Pushing a tag like v1.1 also attaches them to a GitHub release.
 name: Build
@@ -69,10 +69,10 @@ jobs:
       - name: Build (Linux)
         if: matrix.system == 'linux'
         run: |
-          mkdir -p dist/ClonedShades
-          "$RUNNER_TEMP/qb64pe/qb64pe" -x "$PWD/shades.bas" -o "$PWD/dist/ClonedShades/shades"
-          cp -R assets README.md CHANGELOG.md LICENSE credits.txt dist/ClonedShades/
-          tar czf "dist/ClonedShades-${{ matrix.name }}.tar.gz" -C dist ClonedShades
+          mkdir -p dist/ShadyBlocks
+          "$RUNNER_TEMP/qb64pe/qb64pe" -x "$PWD/shadyblocks.bas" -o "$PWD/dist/ShadyBlocks/shadyblocks"
+          cp -R assets README.md CHANGELOG.md LICENSE credits.txt dist/ShadyBlocks/
+          tar czf "dist/ShadyBlocks-${{ matrix.name }}.tar.gz" -C dist ShadyBlocks
 
       # Starts the packaged game from another folder, and keeps a picture of it
       - name: Try the package (Linux)
@@ -80,10 +80,10 @@ jobs:
         run: |
           sudo apt-get install -y xvfb imagemagick > /dev/null
           mkdir "$RUNNER_TEMP/try"
-          tar xzf dist/ClonedShades-*.tar.gz -C "$RUNNER_TEMP/try"
+          tar xzf dist/ShadyBlocks-*.tar.gz -C "$RUNNER_TEMP/try"
           cd /
           xvfb-run -a -s "-screen 0 1280x1024x24" sh -c '
-            "$RUNNER_TEMP/try/ClonedShades/shades" & GAME=$!
+            "$RUNNER_TEMP/try/ShadyBlocks/shadyblocks" & GAME=$!
             sleep 15
             kill -0 $GAME || { echo "The game closed by itself"; exit 1; }
             import -window root "$RUNNER_TEMP/linux.png"
@@ -99,21 +99,21 @@ jobs:
         if: matrix.system == 'macos'
         run: |
           tools/make_macos_app.sh "$RUNNER_TEMP/qb64pe/qb64pe"
-          ditto -c -k --keepParent "dist/Cloned Shades.app" "dist/ClonedShades-${{ matrix.name }}.zip"
+          ditto -c -k --keepParent "dist/Shady Blocks.app" "dist/ShadyBlocks-${{ matrix.name }}.zip"
 
       - name: Build (Windows)
         if: matrix.system == 'windows'
         run: |
-          mkdir -p dist/ClonedShades
-          "$RUNNER_TEMP/qb64pe/qb64pe.exe" -x "$(cygpath -w "$PWD/shades.bas")" -o "$(cygpath -w "$PWD/dist/ClonedShades/shades.exe")"
-          test -f dist/ClonedShades/shades.exe
-          cp -R assets README.md CHANGELOG.md LICENSE credits.txt dist/ClonedShades/
-          (cd dist && 7z a "ClonedShades-${{ matrix.name }}.zip" ClonedShades > /dev/null)
+          mkdir -p dist/ShadyBlocks
+          "$RUNNER_TEMP/qb64pe/qb64pe.exe" -x "$(cygpath -w "$PWD/shadyblocks.bas")" -o "$(cygpath -w "$PWD/dist/ShadyBlocks/shadyblocks.exe")"
+          test -f dist/ShadyBlocks/shadyblocks.exe
+          cp -R assets README.md CHANGELOG.md LICENSE credits.txt dist/ShadyBlocks/
+          (cd dist && 7z a "ShadyBlocks-${{ matrix.name }}.zip" ShadyBlocks > /dev/null)
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ClonedShades-${{ matrix.name }}
-          path: dist/ClonedShades-*
+          name: ShadyBlocks-${{ matrix.name }}
+          path: dist/ShadyBlocks-*
           if-no-files-found: error
 
   release:
@@ -127,7 +127,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: dist
-          pattern: ClonedShades-*
+          pattern: ShadyBlocks-*
           merge-multiple: true
       - name: Create release
         env:
@@ -136,4 +136,4 @@ jobs:
           # The notes are this version's section of the changelog
           awk -v version="${GITHUB_REF_NAME#v}" '/^## / { found = ($2 == version); next } found' CHANGELOG.md > notes.md
           grep -q . notes.md || { echo "CHANGELOG.md has no section for $GITHUB_REF_NAME"; exit 1; }
-          gh release create "$GITHUB_REF_NAME" dist/* --title "Cloned Shades ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --title "Shady Blocks ${GITHUB_REF_NAME#v}" --notes-file notes.md

@@ -4,16 +4,25 @@ SUB ChooseSaveFile
     'The file is next to the program, except in the macOS app (tools/make_macos_app.sh):
     'changing files inside it breaks its signature, and installing a new version would
     'delete them.
-    DIM Folder AS STRING
+    DIM Folder AS STRING, OldFile AS STRING, Bytes AS STRING
 
     SaveFile = "shades.dat"
     $IF MAC THEN
         IF _FILEEXISTS("../Info.plist") = 0 THEN EXIT SUB
-        Folder = ENVIRON$("HOME") + "/Library/Application Support/Cloned Shades"
+        Folder = ENVIRON$("HOME") + "/Library/Application Support/Shady Blocks"
         ON ERROR GOTO SaveFailed
         IF _DIREXISTS(Folder) = 0 THEN MKDIR Folder
         ON ERROR GOTO 0
         SaveFile = Folder + "/shades.dat"
+
+        'Before 2.0 the game and its folder were called Cloned Shades
+        OldFile = ENVIRON$("HOME") + "/Library/Application Support/Cloned Shades/shades.dat"
+        IF _FILEEXISTS(SaveFile) = 0 AND _FILEEXISTS(OldFile) <> 0 THEN
+            Bytes = _READFILE$(OldFile)
+            ON ERROR GOTO SaveFailed
+            _WRITEFILE SaveFile, Bytes
+            ON ERROR GOTO 0
+        END IF
     $END IF
 END SUB
 

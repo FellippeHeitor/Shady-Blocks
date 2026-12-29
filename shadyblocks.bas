@@ -1,4 +1,4 @@
-'Cloned Shades - by @FellippeHeitor - fellippeheitor@gmail.com
+'Shady Blocks: a skyline puzzle - by @FellippeHeitor - fellippeheitor@gmail.com
 '
 '(a clone of 'Shades' which was originally developed by
 'UOVO - http://www.uovo.dk/ - for iOS)
@@ -17,13 +17,13 @@
 'See CHANGELOG.md for the history of changes.
 '
 OPTION _EXPLICIT
-$EXEICON:'./assets/shades.ico'
+$EXEICON:'./assets/shadyblocks.ico'
 
 'It is compiled with QB64pe for the desktop and with QBJS for the browser, which lacks a
 'few things: those are between $IF WIN, $IF MAC or $IF LINUX and $END IF. See web/README.md.
 '
 'Source layout:
-'  shades.bas        this file: startup and main loop
+'  shadyblocks.bas   this file: startup and main loop
 '  src/types.bi      constants, types and shared variables
 '  src/board.bm      the rules of the game, and nothing else
 '  src/modes.bm      what makes each game mode different

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds "dist/Cloned Shades.app" (macOS) from shades.bas.
+# Builds "dist/Shady Blocks.app" (macOS) from shadyblocks.bas.
 # Usage: tools/make_macos_app.sh [path/to/qb64pe]
 #
 # QB64 programs start in the executable's own folder (Contents/MacOS), and move
@@ -10,44 +10,43 @@ cd "$(dirname "$0")/.."
 ROOT="$PWD"
 QB64="$(command -v "${1:-qb64pe}")"
 VERSION="$(sed -n 's/^## \([0-9][0-9.]*\).*/\1/p' CHANGELOG.md | head -1)"
-APP="$ROOT/dist/Cloned Shades.app"
+APP="$ROOT/dist/Shady Blocks.app"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 # Without this the game would only open on the macOS version it was built on
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-11.0}"
-(cd "$(dirname "$QB64")" && "$QB64" -x "$ROOT/shades.bas" -o "$WORK/shades") > "$WORK/build.log" 2>&1 || { cat "$WORK/build.log"; exit 1; }
-MINIMUM="$(otool -l "$WORK/shades" | awk '$1 == "minos" { print $2; exit }')"
+(cd "$(dirname "$QB64")" && "$QB64" -x "$ROOT/shadyblocks.bas" -o "$WORK/shadyblocks") > "$WORK/build.log" 2>&1 || { cat "$WORK/build.log"; exit 1; }
+MINIMUM="$(otool -l "$WORK/shadyblocks" | awk '$1 == "minos" { print $2; exit }')"
 
-# Icon: shades.ico -> PNG sizes -> .icns
-mkdir "$WORK/shades.iconset"
-sips -s format png assets/shades.ico --out "$WORK/icon.png" > /dev/null
+# Icon: PNG sizes -> .icns
+mkdir "$WORK/shadyblocks.iconset"
 for SIZE in 16 32 128 256; do
-    sips -z $SIZE $SIZE "$WORK/icon.png" --out "$WORK/shades.iconset/icon_${SIZE}x${SIZE}.png" > /dev/null
+    sips -z $SIZE $SIZE assets/icon.png --out "$WORK/shadyblocks.iconset/icon_${SIZE}x${SIZE}.png" > /dev/null
 done
-for SIZE in 16 128; do
+for SIZE in 16 128 256; do
     DOUBLE=$((SIZE * 2))
-    sips -z $DOUBLE $DOUBLE "$WORK/icon.png" --out "$WORK/shades.iconset/icon_${SIZE}x${SIZE}@2x.png" > /dev/null
+    sips -z $DOUBLE $DOUBLE assets/icon.png --out "$WORK/shadyblocks.iconset/icon_${SIZE}x${SIZE}@2x.png" > /dev/null
 done
-iconutil -c icns "$WORK/shades.iconset" -o "$WORK/shades.icns"
+iconutil -c icns "$WORK/shadyblocks.iconset" -o "$WORK/shadyblocks.icns"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$WORK/shades" "$APP/Contents/MacOS/shades"
+cp "$WORK/shadyblocks" "$APP/Contents/MacOS/shadyblocks"
 cp -R assets "$APP/Contents/Resources/assets"
 ln -s ../Resources/assets "$APP/Contents/MacOS/assets"
-cp "$WORK/shades.icns" "$APP/Contents/Resources/shades.icns"
+cp "$WORK/shadyblocks.icns" "$APP/Contents/Resources/shadyblocks.icns"
 cp LICENSE credits.txt "$APP/Contents/Resources/"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>Cloned Shades</string>
-    <key>CFBundleDisplayName</key><string>Cloned Shades</string>
-    <key>CFBundleIdentifier</key><string>org.qb64.clonedshades</string>
-    <key>CFBundleExecutable</key><string>shades</string>
-    <key>CFBundleIconFile</key><string>shades</string>
+    <key>CFBundleName</key><string>Shady Blocks</string>
+    <key>CFBundleDisplayName</key><string>Shady Blocks</string>
+    <key>CFBundleIdentifier</key><string>org.qb64.shadyblocks</string>
+    <key>CFBundleExecutable</key><string>shadyblocks</string>
+    <key>CFBundleIconFile</key><string>shadyblocks</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$VERSION</string>
     <key>CFBundleVersion</key><string>$VERSION</string>

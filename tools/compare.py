@@ -214,7 +214,7 @@ def main():
             for before, new in FIXES:
                 if old.count(before) != 1: sys.exit("compare.py: a fix no longer applies: " + before)
                 old = old.replace(before, new, 1)
-        new = expand(here, "shades.bas")
+        new = expand(here, "shadyblocks.bas")
         for before, after in NEW_RULES:
             if new.count(before) != 1: sys.exit("compare.py: this is not in the source any more: " + before)
             new = new.replace(before, after)

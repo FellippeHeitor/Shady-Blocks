@@ -1,6 +1,10 @@
-# Cloned Shades
+# Shady Blocks
 
-A falling-block puzzle game written in [QB64](https://www.qb64phoenix.com/), cloned from *Shades*, originally developed by UOVO for iOS and coded here from the ground up.
+*A skyline puzzle.* Stack city blocks while the sun sets, merge the ones that match, and don't let them reach the sky.
+
+![The menu, a game at sunset and the same game at night](docs/screenshot.png)
+
+Written in [QB64](https://www.qb64phoenix.com/), for Windows, macOS, Linux and the browser. It began as *Cloned Shades*, a clone of *Shades* by UOVO for iOS.
 
 ## How to play
 
@@ -23,30 +27,32 @@ Choose where each falling block lands.
 
 Download the file for your system from the [releases page](https://github.com/FellippeHeitor/Cloned-Shades/releases) and unpack it. There is nothing to install.
 
-- **Windows:** open `shades.exe`. If SmartScreen appears, choose *More info*, then *Run anyway*.
-- **macOS:** move *Cloned Shades* to your Applications folder. The first time, macOS will refuse to open it: go to *System Settings > Privacy & Security* and choose *Open Anyway*.
-- **Linux:** run `./shades` from the unpacked folder.
+- **Windows:** open `shadyblocks.exe`. If SmartScreen appears, choose *More info*, then *Run anyway*.
+- **macOS:** move *Shady Blocks* to your Applications folder. The first time, macOS will refuse to open it: go to *System Settings > Privacy & Security* and choose *Open Anyway*.
+- **Linux:** run `./shadyblocks` from the unpacked folder.
 
 ## Modes
 
 - **Classic:** score by merging blocks and clearing rows, at one of three speeds: Zen, Normal or Flash.
 - **Fill:** the opposite. Pile blocks up and avoid merging, because merges and rows cost points. The game ends when a column reaches the top, with a bonus for each cell you filled.
 
-Settings and highscores are saved in `shades.dat`, next to the program. The macOS app keeps them in `~/Library/Application Support/Cloned Shades` instead.
+Settings and highscores are saved in `shades.dat`, next to the program. The macOS app keeps them in `~/Library/Application Support/Shady Blocks` instead.
+
+To keep the settings from version 1.1 on Windows or Linux, copy its `shades.dat` next to the new program. The macOS app finds them by itself.
 
 ## Building
 
-You need [QB64 Phoenix Edition](https://www.qb64phoenix.com/). Open `shades.bas` and run it, or compile from the command line:
+You need [QB64 Phoenix Edition](https://www.qb64phoenix.com/). Open `shadyblocks.bas` and run it, or compile from the command line:
 
 ```
-qb64pe -x shades.bas -o shades
+qb64pe -x shadyblocks.bas -o shadyblocks
 ```
 
 Keep the `assets/` folder next to the program.
 
 To make the macOS app, run `tools/make_macos_app.sh path/to/qb64pe`. To check the game rules, run `tools/test_board.sh path/to/qb64pe`.
 
-The code is in `shades.bas` and the `src/` folder; `shades.bas` lists what each file does. After changing how the code is organized, `tools/compare.py path/to/qb64pe` plays the same games in an earlier version and in yours, and reports any difference.
+The code is in `shadyblocks.bas` and the `src/` folder; `shadyblocks.bas` lists what each file does. After changing how the code is organized, `tools/compare.py path/to/qb64pe` plays the same games in an earlier version and in yours, and reports any difference.
 
 The same code also runs in the browser: see [web/README.md](web/README.md).
 
