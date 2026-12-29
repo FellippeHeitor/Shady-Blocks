@@ -35,4 +35,4 @@ These give different results in QBJS:
 | Integers don't overflow | Don't rely on it |
 | Upstream only: a SUB can't change a plain argument | Return results from a FUNCTION |
 
-`$IF WEB THEN` is for code that only the browser runs, and `$IF JAVASCRIPT THEN` for JavaScript. The trial that came before this is on the `v2-trial` branch.
+`$IF WEB THEN` is for code that only the browser runs, and `$IF JAVASCRIPT THEN` for JavaScript. The trial that came before this is in commit `aef1324`, in the `trial` folder.

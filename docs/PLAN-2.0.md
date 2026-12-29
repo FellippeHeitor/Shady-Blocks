@@ -4,13 +4,9 @@ Updated 2026-12-28. The real game runs in the browser with touch controls, and h
 
 ## 1. Where things stand
 
-| Branch | What | Pushed |
-|---|---|---|
-| `master` | 2.0, tagged `v2.0` (1.1.1 is `v1.1.1`) | yes |
-| `v2-trial` | the QBJS trial | yes |
-| `v2` | 2.0: one main loop, browser version in `web/`, touch controls | yes |
+Everything is on `master`, tagged `v2.0`. The other branches were merged and deleted; the QBJS trial is in commit `aef1324`.
 
-Done on `v2`: no timers, whole frames drawn from the state of the game, one main loop with states (`src/states.bm` explains it), the browser build, and the trial's touch controls.
+Done: no timers, whole frames drawn from the state of the game, one main loop with states (`src/states.bm` explains it), the browser build, and the trial's touch controls.
 
 ## 2. Checks
 
