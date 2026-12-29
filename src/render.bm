@@ -174,6 +174,8 @@ SUB DrawInfo
         RoundBox 589, 50, 8, 24, 3, White
     END IF
 
+    IF Modes(GameMode).SpeedUp > 0 THEN WriteText "Level " + TRIM$(Level), 616, 118, TEXTFONT, 1, Fade~&(White, 190)
+
     'The line above the board has the color of the next block, and shrinks to where the new
     'one comes out
     Left = 0
@@ -297,7 +299,7 @@ SUB DrawEndScreen
         WriteText BestText$(Highscore&(GameMode)), Middle, Top + 262, TEXTFONT, 0, Fade~&(White, 190)
     END IF
 
-    IF Modes(GameMode).AvoidMerges THEN EndScreenRow "Fill bonus", FillBonus&, Top + 312
+    IF Modes(GameMode).AvoidMerges THEN EndScreenRow "Fill bonus", FillBonus&, Top + 312 ELSE EndScreenRow "Level", Level, Top + 312
     EndScreenRow "Merged blocks", TotalMerges, Top + 348
     EndScreenRow "Rows cleared", TotalLines, Top + 384
     IF InBrowser& THEN

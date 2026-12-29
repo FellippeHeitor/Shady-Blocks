@@ -57,7 +57,9 @@ Drop 1, 2, 0, 0
 MergeAll
 Check "chain leaves one block", CountBlocks&, 1
 Check "chain ends at the darkest shade", Board(1, 1).Shade, 5
-Check "chain score", Score, 2 + 4 + 6 + 8
+Check "chain score: each merge is worth more", Score, 2 + 4 + 6 * 2 + 8 * 3
+StartBlock
+Check "the next block starts a new chain", MergeChain, 0
 
 'Darkest blocks don't merge
 NewTest NORMALMODE
@@ -74,7 +76,32 @@ ClearAll
 Check "both rows cleared", TotalLines, 2
 Check "one block left", CountBlocks&, 1
 Check "it came down to row 1", Board(1, 2).Shade, 3
-Check "row score", Score, 80
+Check "row score: the second is worth double", Score, 40 + 80
+
+'Levels
+NewTest NORMALMODE
+Check "games start at level 1", Level, 1
+Check "at the speed of the mode", LevelSpeed!, 5
+LevelBlocks = 59
+Check "59 blocks are not enough", LevelUp&, False
+LevelBlocks = 60
+Check "60 blocks are", LevelUp&, True
+Check "level 2", Level, 2
+Check "is faster", LevelSpeed! * 100, 575
+Check "and needs 60 more", LevelUp&, False
+LevelLines = 10
+Check "or 10 rows", LevelUp&, True
+Level = 100
+Check "there is a top speed", LevelSpeed!, MaxSpeed
+NewTest NORMALMODE
+Drop 1, 1, 0, 0
+FOR c = 1 TO 4: Place 1, c, 2: NEXT
+ClearAll
+Check "blocks count", LevelBlocks, 1
+Check "rows count", LevelLines, 1
+NewTest FILLMODE
+LevelBlocks = 60
+Check "Fill stays at the same speed", LevelUp&, False
 
 'Top-out, and the exception for a matching block
 NewTest NORMALMODE
@@ -100,6 +127,12 @@ Place 1, 1, 1
 Drop 1, 1, 0, 0
 MergeAll
 Check "fill: a merge costs points", Score, 50 + 5 - 7
+NewTest FILLMODE
+Score = 50
+Place 1, 1, 2: Place 2, 1, 1
+Drop 1, 1, 0, 0
+MergeAll
+Check "fill: a chain costs no more than its merges", Score, 50 + 5 - 7 - 9
 
 Score = 3
 ScoreLine

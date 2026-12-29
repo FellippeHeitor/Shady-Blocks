@@ -8,6 +8,8 @@ Choose where each falling block lands.
 
 - Drop a block on another of the **same shade** and they merge into a darker one. There are five shades.
 - Fill a **row** with four blocks of the same shade to clear it.
+- Merges in a **chain** are worth more and more: double for the second, triple for the third.
+- Every 60 blocks or 10 rows you go up a **level**, and blocks fall faster (except in Fill mode).
 - The game ends when a column reaches the top.
 
 | Action | Keyboard | Mouse or finger |

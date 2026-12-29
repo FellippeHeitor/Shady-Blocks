@@ -28,9 +28,11 @@ SUB AddPopup (Text AS STRING, CenterX AS SINGLE, Top AS SINGLE, ThisColor AS _UN
     Popups(NextPopup).Tint = ThisColor
 END SUB
 
-SUB ShowPoints (Points AS LONG, CenterX AS SINGLE, Top AS SINGLE)
+SUB ShowPoints (Points AS LONG, Links AS LONG, CenterX AS SINGLE, Top AS SINGLE)
     IF InGame = False OR Points = 0 THEN EXIT SUB
-    IF Points > 0 THEN
+    IF Points > 0 AND Links > 1 THEN
+        AddPopup "+" + TRIM$(Points) + "  x" + TRIM$(Links), CenterX, Top, _RGB32(255, 236, 150)
+    ELSEIF Points > 0 THEN
         AddPopup "+" + TRIM$(Points), CenterX, Top, _RGB32(255, 255, 255)
     ELSE
         AddPopup TRIM$(Points), CenterX, Top, _RGB32(255, 120, 120)
@@ -45,13 +47,18 @@ SUB BlockLandedEffect
 END SUB
 
 SUB MergeEffect (Points AS LONG)
-    AddSparks BlockMiddle!(CurrentColumn), BoardTop + RowY&(CurrentRow) + BlockHeight, BlockWidth, 12, 190, _RGB32(255, 236, 170)
-    ShowPoints Points, BlockMiddle!(CurrentColumn), BoardTop + RowY&(CurrentRow) - 6
+    AddSparks BlockMiddle!(CurrentColumn), BoardTop + RowY&(CurrentRow) + BlockHeight, BlockWidth, 8 + 6 * MergeChain, 170 + 30 * MergeChain, _RGB32(255, 236, 170)
+    ShowPoints Points, MergeChain, BlockMiddle!(CurrentColumn), BoardTop + RowY&(CurrentRow) - 6
 END SUB
 
 SUB LineEffect (Points AS LONG)
     AddSparks CanvasWidth / 2, BoardTop + RowY&(ClearingRow) + BlockHeight / 2, 600, 60, 380, _RGB32(255, 236, 170)
-    ShowPoints Points, CanvasWidth / 2, BoardTop + RowY&(ClearingRow) - 10
+    ShowPoints Points, LineChain, CanvasWidth / 2, BoardTop + RowY&(ClearingRow) - 10
+END SUB
+
+SUB LevelEffect
+    AddPopup "Level " + TRIM$(Level), CanvasWidth / 2, 420, _RGB32(255, 236, 150)
+    AddSparks CanvasWidth / 2, 460, 300, 30, 260, Theme(2)
 END SUB
 
 SUB SettleEffect

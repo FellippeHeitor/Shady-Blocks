@@ -2,16 +2,17 @@
 'ask which mode is being played.
 
 SUB SetupModes
-    '                  speed, merge rate, song, avoid merges, block, merge, per shade, line, fill
-    SetMode INTROMODE, 1, 60, ZENSONG, False, 2, 0, 2, 40, 0
-    SetMode ZENMODE, 1, 30, ZENSONG, False, 2, 0, 2, 40, 0
-    SetMode NORMALMODE, 5, 60, NORMALSONG, False, 2, 0, 2, 40, 0
-    SetMode FLASHMODE, 10, 90, FLASHSONG, False, 2, 0, 2, 40, 0
-    SetMode FILLMODE, 1, 30, ZENSONG, True, 5, -5, -2, -40, 10
+    '                  speed, speed up %, merge rate, song, avoid merges, block, merge, per shade, line, fill
+    SetMode INTROMODE, 1, 0, 60, ZENSONG, False, 2, 0, 2, 40, 0
+    SetMode ZENMODE, 1, 10, 30, ZENSONG, False, 2, 0, 2, 40, 0
+    SetMode NORMALMODE, 5, 15, 60, NORMALSONG, False, 2, 0, 2, 40, 0
+    SetMode FLASHMODE, 10, 12, 90, FLASHSONG, False, 2, 0, 2, 40, 0
+    SetMode FILLMODE, 1, 0, 30, ZENSONG, True, 5, -5, -2, -40, 10
 END SUB
 
-SUB SetMode (Mode AS LONG, Speed AS LONG, MergeRate AS LONG, Song AS LONG, AvoidMerges AS LONG, BlockPoints AS LONG, MergePoints AS LONG, ShadePoints AS LONG, LinePoints AS LONG, FillPoints AS LONG)
+SUB SetMode (Mode AS LONG, Speed AS LONG, SpeedUp AS LONG, MergeRate AS LONG, Song AS LONG, AvoidMerges AS LONG, BlockPoints AS LONG, MergePoints AS LONG, ShadePoints AS LONG, LinePoints AS LONG, FillPoints AS LONG)
     Modes(Mode).Speed = Speed
+    Modes(Mode).SpeedUp = SpeedUp
     Modes(Mode).MergeRate = MergeRate
     Modes(Mode).Song = Song
     Modes(Mode).AvoidMerges = AvoidMerges

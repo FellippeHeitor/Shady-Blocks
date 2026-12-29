@@ -101,11 +101,13 @@ async function desktop() {
         const lines = await p.inside("TotalLines"); report(await p.until("State === " + S.MERGING), "blocks merge"); await wait(200); await p.shot("merging");
         report(await p.until("State === " + S.CLEARING), "into a full line"); await wait(200); await p.shot("clearing");
         report(await p.until("TotalLines > " + lines) && await p.inside("QB.arrayValue(Board, [1, 1]).value.State") === 0, "which is cleared");
+        await p.until("State === " + S.FALLING); await p.inside("LevelBlocks = 59; FallSpeed = 64; 0");
+        report(await p.until("Level === 2") && await p.until(`State === ${S.FALLING} && Math.abs(FallSpeed - 5.75) < .01`), "60 blocks make a new level, which is faster", await p.inside("FallSpeed")); await p.shot("level");
         // Danger, game over and the saved score
         await p.until("State === " + S.FALLING);
         await p.inside(`for (let r = 1; r <= 11; r++) ${cell}(r, 1, r % 2 + 3); CurrentColumn = 2; FallSpeed = 64; 0`);
         report(await p.until("InDanger !== 0"), "a high pile is dangerous"); await wait(250); await p.shot("danger");
-        await p.until("State === " + S.FALLING); await p.inside("CurrentColumn = 1; 0");
+        await p.until("State === " + S.FALLING + " && !BlockPut"); await p.inside("Y = -48; CurrentRow = 12; AlignedWithRow = 0; CurrentShade = 1; CurrentColumn = 1; 0");
         report(await p.until("State === " + S.ENDSCREEN, 8000), "the game ends when it reaches the top"); await wait(500); await p.shot("end");
         const best = await p.inside("Score"); await p.click(300, 400); report(await p.until("State === " + S.INMENU), "a click leaves the end screen");
         const sounds = await played(p), names = await p.run("Object.keys(__heard)"), effects = await p.run("Platform.effectsPlayed"), heard = n => names.some(a => a.startsWith(n));

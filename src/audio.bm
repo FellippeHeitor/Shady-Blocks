@@ -12,6 +12,8 @@ SUB LoadSounds
     TickSound = _SNDOPEN("assets/sounds/tick.flac", "SYNC")
     ChooseSound = _SNDOPEN("assets/sounds/choose.flac", "SYNC")
 
+    LevelSound = _SNDOPEN("assets/sounds/level.flac", "SYNC")
+
     FOR i = 1 TO 3
         DropSound(i) = _SNDOPEN("assets/sounds/drop" + TRIM$(i) + ".flac", "SYNC")
     NEXT i

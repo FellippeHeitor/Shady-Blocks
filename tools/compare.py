@@ -63,6 +63,17 @@ def same_names(trace):
         out.append(line)
     return out
 
+# The rules that are new in 2.0, switched off so that the rest can be compared. They are
+# tested by test_board.bas.
+NEW_RULES = [
+    ("Times& = Links", "Times& = 1"), # chains
+    ("    Level = Level + 1\n    LevelUp& = True\n", ""),
+]
+
+def old_file(data):
+    """shades.dat as it was before 2.0, with the new highscores in the place of the old ones"""
+    return data[:19] + data[35:51] if len(data) == 51 else data
+
 TRACE = r'''
 SUB TraceFrame
     DIM p AS LONG, r AS LONG, c AS LONG, s AS STRING
@@ -203,6 +214,10 @@ def main():
             for before, new in FIXES:
                 if old.count(before) != 1: sys.exit("compare.py: a fix no longer applies: " + before)
                 old = old.replace(before, new, 1)
+        new = expand(here, "shades.bas")
+        for before, after in NEW_RULES:
+            if new.count(before) != 1: sys.exit("compare.py: this is not in the source any more: " + before)
+            new = new.replace(before, after)
         def build(which):
             name, text = which
             source = os.path.join(work, name + ".bas")
@@ -214,7 +229,7 @@ def main():
         kept = os.path.join(tempfile.gettempdir(), f"cloned-shades-compare-{os.getuid()}-{key.hexdigest()[:24]}.pickle")
         runs = {} if a.fresh or not os.path.exists(kept) else pickle.load(open(kept, "rb"))
         jobs = [(n, s) for s in range(1, a.seeds + 1) for n in ("old", "new") if (n, s) not in runs]
-        with ThreadPoolExecutor(2) as pool: list(pool.map(build, [p for p in (("old", old), ("new", expand(here, "shades.bas"))) if any(n == p[0] for n, _ in jobs)]))
+        with ThreadPoolExecutor(2) as pool: list(pool.map(build, [p for p in (("old", old), ("new", new)) if any(n == p[0] for n, _ in jobs)]))
 
         def play(job):
             name, seed = job
@@ -230,7 +245,7 @@ def main():
         bad = 0
         for s in range(1, a.seeds + 1):
             (t1, f1, e1), (t2, f2, e2) = runs["old", s], runs["new", s]
-            t1, t2 = same_names(t1), same_names(t2)
+            t1, t2, f2 = same_names(t1), same_names(t2), old_file(f2)
             frames = [l.split() for l in t2 if l[:1] == " "]
             what = f"{len(frames)} frames, best score {max([int(l[1]) for l in frames] or [0])}, {max([int(l[2]) for l in frames] or [0])} merges, {max([int(l[3]) for l in frames] or [0])} lines, {len(t2) - len(frames)} sounds"
             if t1 == t2 and f1 == f2 and frames and not e1 + e2: print(f"PASS  seed {s}: {what}"); continue
@@ -240,7 +255,7 @@ def main():
                 l1, l2 = (t[i] if i < len(t) else "(ended)" for t in (t1, t2))
                 if l1 != l2: print("      old " + l1 + "\n      new " + l2); break
         heard = {l.split()[1].split("/")[2] for (n, _), run in runs.items() if n == "new" for l in run[0] if l[:1] != " "}
-        missing = sorted({f for d in ("music", "sounds") for f in os.listdir(os.path.join(ROOT, "assets", d))} - heard)
+        missing = sorted({f for d in ("music", "sounds") for f in os.listdir(os.path.join(ROOT, "assets", d))} - heard - {"level.flac"})
         print("Every sound and song was played" if not missing else "Never played, so less well covered: " + ", ".join(missing))
         sys.exit(1 if bad else 0)
 main()

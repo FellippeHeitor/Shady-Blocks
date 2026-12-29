@@ -55,7 +55,11 @@ CONST LOGOFONT = 1, TITLEFONT = 2, NUMBERFONT = 3, MENUFONT = 4, TEXTFONT = 5, S
 CONST MaxSparks = 90, MaxPopups = 4
 
 CONST FileID = "CLONEDSHADES"
-CONST FileLength = 35 'bytes in shades.dat
+CONST OldFileLength = 35, FileLength = 51 'bytes in shades.dat before 2.0 and since
+
+'Going up a level, which makes blocks fall faster
+CONST LevelUpBlocks = 60, LevelUpLines = 10
+CONST MaxSpeed = 30
 
 TYPE FlyingType 'a spark, or points that float up
     X AS SINGLE
@@ -72,7 +76,8 @@ TYPE BoardType
 END TYPE
 
 TYPE ModeType
-    Speed AS LONG 'pixels a block falls per frame
+    Speed AS LONG 'how much a block falls per tick at level 1
+    SpeedUp AS LONG 'percent of Speed added by each level
     MergeRate AS LONG 'frames per second of the merge animation
     Song AS LONG
     AvoidMerges AS LONG 'True if merges and lines are mistakes
@@ -88,6 +93,10 @@ TYPE SettingsFile 'the layout of shades.dat
     ColorMode AS LONG '0 = Dusk, 1 = Aurora, 2 = Ember, 3 = Ocean, 4 = Blossom
     SoundOn AS _BYTE
     MusicOn AS _BYTE
+    OldZEN AS LONG 'highscores from before 2.0, when points were different: only kept
+    OldNORMAL AS LONG
+    OldFLASH AS LONG
+    OldFILL AS LONG
     HighscoreZEN AS LONG
     HighscoreNORMAL AS LONG
     HighscoreFLASH AS LONG
@@ -101,6 +110,8 @@ DIM SHARED CurrentShade AS LONG, NextShade AS LONG
 DIM SHARED AlignedWithRow AS LONG 'Y is exactly at a row
 DIM SHARED BlockPut AS LONG 'the block has landed
 DIM SHARED Score AS LONG, TotalMerges AS LONG, TotalLines AS LONG
+DIM SHARED MergeChain AS LONG, LineChain AS LONG 'merges and lines made by the current block
+DIM SHARED Level AS LONG, LevelBlocks AS LONG, LevelLines AS LONG 'since the last level
 
 'What is going on -------------------------------------------------------
 DIM SHARED Modes(0 TO 4) AS ModeType, GameMode AS LONG
@@ -109,7 +120,8 @@ DIM SHARED InGame AS LONG 'False in the intro and the menus, which use the game 
 DIM SHARED GameOver AS LONG, InDanger AS LONG
 DIM SHARED DangerStart AS DOUBLE 'from Seconds#
 DIM SHARED BlocksLanded AS LONG, NewBest AS LONG 'in this game
-DIM SHARED FallSpeed AS LONG, ClearingRow AS LONG
+DIM SHARED FallSpeed AS SINGLE, FallPart AS SINGLE 'what is left of a pixel for the next tick
+DIM SHARED ClearingRow AS LONG
 DIM SHARED CurrentMenu AS LONG, MenuChoice AS LONG, MenuSize AS LONG
 DIM SHARED MenuTitle AS STRING, MenuText(1 TO 5) AS STRING, MenuAvailable(1 TO 5) AS LONG
 DIM SHARED MenuInfo(1 TO 5) AS STRING, MenuBest(1 TO 5) AS STRING 'shown for the chosen item
@@ -140,5 +152,5 @@ DIM SHARED SettledAt AS DOUBLE, SettlingRow AS LONG
 'Sounds -----------------------------------------------------------------
 DIM SHARED DropSound(1 TO 3) AS LONG, MergeSound(1 TO 4) AS LONG 'for each shade
 DIM SHARED LineSound AS LONG, MistakeSound AS LONG, Alarm AS LONG, GameOverSound AS LONG
-DIM SHARED AppearSound AS LONG, TickSound AS LONG, ChooseSound AS LONG
+DIM SHARED AppearSound AS LONG, TickSound AS LONG, ChooseSound AS LONG, LevelSound AS LONG
 DIM SHARED Songs(1 TO 4) AS LONG

@@ -10,6 +10,9 @@ SUB ResetGame
     Score = 0
     TotalMerges = 0
     TotalLines = 0
+    Level = 1
+    LevelBlocks = 0
+    LevelLines = 0
     GameOver = False
     BlockPut = True 'no falling block yet
     NextShade = RandomInt(3)
@@ -36,6 +39,8 @@ SUB StartBlock
     CurrentRow = Rows
     AlignedWithRow = False
     BlockPut = False
+    MergeChain = 0
+    LineChain = 0
 END SUB
 
 FUNCTION StepBlock& (Distance AS LONG)
@@ -62,6 +67,7 @@ FUNCTION StepBlock& (Distance AS LONG)
         EXIT FUNCTION
     END IF
 
+    LevelBlocks = LevelBlocks + 1
     AddPoints Modes(GameMode).BlockPoints
     Board(CurrentRow, CurrentColumn).State = True
     Board(CurrentRow, CurrentColumn).Shade = CurrentShade
@@ -97,7 +103,9 @@ FUNCTION CanMerge&
 END FUNCTION
 
 SUB ScoreMerge
-    AddPoints Modes(GameMode).MergePoints + Modes(GameMode).ShadePoints * CurrentShade
+    'The second merge of a chain is worth double, the third triple and so on
+    MergeChain = MergeChain + 1
+    AddPoints (Modes(GameMode).MergePoints + Modes(GameMode).ShadePoints * CurrentShade) * Times&(MergeChain)
     TotalMerges = TotalMerges + 1
 END SUB
 
@@ -128,14 +136,42 @@ FUNCTION FullLine&
 END FUNCTION
 
 SUB ScoreLine
-    AddPoints Modes(GameMode).LinePoints
+    'The same goes for several lines from one block
+    LineChain = LineChain + 1
+    AddPoints Modes(GameMode).LinePoints * Times&(LineChain)
 END SUB
+
+FUNCTION Times& (Links AS LONG)
+    'Where merges are mistakes, a chain is not a worse one
+    IF Modes(GameMode).AvoidMerges THEN Times& = 1 ELSE Times& = Links
+END FUNCTION
+
+FUNCTION LevelUp&
+    'Goes up a level if it's time, and returns True if it did
+    LevelUp& = False
+    IF LevelBlocks < LevelUpBlocks AND LevelLines < LevelUpLines THEN EXIT FUNCTION
+    LevelBlocks = 0
+    LevelLines = 0
+    IF Modes(GameMode).SpeedUp = 0 THEN EXIT FUNCTION
+    Level = Level + 1
+    LevelUp& = True
+END FUNCTION
+
+FUNCTION LevelSpeed!
+    'How much blocks fall per tick at this level
+    DIM Speed AS SINGLE
+
+    Speed = Modes(GameMode).Speed * (1 + (Level - 1) * Modes(GameMode).SpeedUp / 100)
+    IF Speed > MaxSpeed THEN Speed = MaxSpeed
+    LevelSpeed! = Speed
+END FUNCTION
 
 SUB RemoveLine (FirstRow AS LONG)
     'Everything above comes down one row
     DIM Row AS LONG, Column AS LONG
 
     TotalLines = TotalLines + 1
+    LevelLines = LevelLines + 1
     FOR Column = 1 TO Columns
         FOR Row = FirstRow TO Rows - 1
             Board(Row, Column).State = Board(Row + 1, Column).State

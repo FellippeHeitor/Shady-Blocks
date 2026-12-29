@@ -71,7 +71,10 @@ class Sound {
         let top = 0; for (const side of sides) for (const v of side) top = Math.max(top, Math.abs(v));
         const scale = 10 ** (peak / 20) / top, pcm = Buffer.alloc(n * 4);
         for (let i = 0; i < n; i++) sides.forEach((side, s) => pcm.writeInt16LE(Math.round(side[i] * scale * 32767), i * 4 + s * 2));
-        execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "s16le", "-ar", RATE, "-ac", 2, "-i", "-", "-map_metadata", -1, "-fflags", "+bitexact", "-flags:a", "+bitexact", path.join(OUT, name + ".flac")], { input: pcm });
+        const raw = path.join(OUT, name + ".raw");
+        fs.writeFileSync(raw, pcm);
+        execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-f", "s16le", "-ar", RATE, "-ac", 2, "-i", raw, "-map_metadata", -1, "-fflags", "+bitexact", "-flags:a", "+bitexact", path.join(OUT, name + ".flac")], { stdio: ["ignore", "inherit", "inherit"], timeout: 20000 });
+        fs.unlinkSync(raw);
         console.log(name, (n / RATE).toFixed(2) + " s");
     }
 }
@@ -120,3 +123,12 @@ new Sound(.8).drum(0, 260, 58, 1, .13).guitar(0, "A2", .8, .975, .5).guitar(0, "
 new Sound(.25).noise(0, .2, 1, 5200, .035, .045).save("appear", -27);
 new Sound(.2).wood(0, 880, 1).save("tick", -20, .08);
 new Sound(.8).wood(0, 660, .5).kalimba(0, "E5", .7, .16).kalimba(.07, "A5", .8, .2).save("choose", -15);
+
+// New sounds go last: the random numbers of the ones above stay the same
+
+// A new level: three steps up, with a drum pushing on
+{
+    const s = new Sound(2).drum(0, 190, 90, .6, .09).drum(.14, 190, 90, .6, .09).drum(.28, 170, 78, 1, .13);
+    [["E5", 0], ["G5", .14], ["A5", .28], ["E6", .28]].forEach(([n, t]) => s.kalimba(t, n, .7, .4));
+    s.guitar(.28, "A2", .5, .997, 1.6).guitar(.29, "E3", .5, .997, 1.6).save("level", -9);
+}

@@ -32,14 +32,21 @@ SUB LoadSettings
     END IF
 
     Settings.ID = FileID + CHR$(7)
-    IF LEN(Bytes) >= FileLength AND LEFT$(Bytes, 13) = FileID + CHR$(7) THEN
+    IF LEN(Bytes) >= OldFileLength AND LEFT$(Bytes, 13) = FileID + CHR$(7) THEN
         Settings.ColorMode = CVL(MID$(Bytes, 14, 4))
         Settings.SoundOn = -SGN(ASC(Bytes, 18))
         Settings.MusicOn = -SGN(ASC(Bytes, 19))
-        Settings.HighscoreZEN = CVL(MID$(Bytes, 20, 4))
-        Settings.HighscoreNORMAL = CVL(MID$(Bytes, 24, 4))
-        Settings.HighscoreFLASH = CVL(MID$(Bytes, 28, 4))
-        Settings.HighscoreFILL = CVL(MID$(Bytes, 32, 4))
+        Settings.OldZEN = CVL(MID$(Bytes, 20, 4))
+        Settings.OldNORMAL = CVL(MID$(Bytes, 24, 4))
+        Settings.OldFLASH = CVL(MID$(Bytes, 28, 4))
+        Settings.OldFILL = CVL(MID$(Bytes, 32, 4))
+        ClearHighscores
+        IF LEN(Bytes) >= FileLength THEN
+            Settings.HighscoreZEN = CVL(MID$(Bytes, 36, 4))
+            Settings.HighscoreNORMAL = CVL(MID$(Bytes, 40, 4))
+            Settings.HighscoreFLASH = CVL(MID$(Bytes, 44, 4))
+            Settings.HighscoreFILL = CVL(MID$(Bytes, 48, 4))
+        END IF
     ELSE
         'No file, or not a valid one
         Settings.ColorMode = 0
@@ -85,6 +92,7 @@ SUB KeepHighscore (Mode AS LONG, NewScore AS LONG)
 END SUB
 
 SUB ClearHighscores
+    'Those from before 2.0 stay in the file
     Settings.HighscoreZEN = 0
     Settings.HighscoreNORMAL = 0
     Settings.HighscoreFLASH = 0

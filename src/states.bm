@@ -115,6 +115,10 @@ SUB TickCountdown
 END SUB
 
 SUB SpawnBlock
+    IF LevelUp& THEN
+        PlaySound LevelSound
+        LevelEffect
+    END IF
     StartBlock
     PlaySound AppearSound
     BarFrames = 0
@@ -133,7 +137,8 @@ SUB TickSpawn
         IF k = "" THEN EXIT SUB
         PendingKey = k
     END IF
-    FallSpeed = Modes(GameMode).Speed
+    FallSpeed = LevelSpeed!
+    FallPart = 0
     SetState FALLING
     MoveBlock
 END SUB
@@ -171,7 +176,8 @@ END SUB
 SUB MoveBlock
     DIM Result AS LONG, Distance AS LONG
 
-    Distance = FallSpeed
+    Distance = INT(FallSpeed + FallPart)
+    FallPart = FallSpeed + FallPart - Distance
     IF HeldTicks >= HoldTicks AND Distance < HoldSpeed THEN Distance = HoldSpeed
     Result = StepBlock&(Distance)
     IF Result <> BLOCKFALLING THEN
@@ -350,7 +356,7 @@ SUB FillMenu
     SELECT CASE CurrentMenu
         CASE MAINMENU
             MenuTitle = "" 'the logo
-            AddItem "Classic", "Merge equal blocks, line up four", BestOf&(ZENMODE, FLASHMODE)
+            AddItem "Classic", "Chain merges, line up four", BestOf&(ZENMODE, FLASHMODE)
             AddItem "Fill", "Fill the board without merging", Highscore&(FILLMODE)
             AddItem "Settings", "Sound, music and colors", 0
             IF InBrowser& = False THEN AddItem "Quit", "See you soon", 0

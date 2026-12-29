@@ -1,6 +1,6 @@
 # Plan for 2.0
 
-Updated 2026-12-28. The real game runs in the browser with touch controls, and has its new look. What is left is the new game design.
+Updated 2026-12-28. The real game runs in the browser with touch controls, and has its new look. The new game design is in, and needs tuning by playing.
 
 ## 1. Where things stand
 
@@ -16,19 +16,25 @@ Done on `v2`: no timers, whole frames drawn from the state of the game, one main
 
 Run them after every change, from the repository folder. The first two can run at the same time as the others.
 
-- `tools/test_board.sh ~/git/QB64pe/qb64pe`: 53 checks of the rules, about 3 seconds.
+- `tools/test_board.sh ~/git/QB64pe/qb64pe`: 67 checks of the rules, about 3 seconds.
 - `tools/compare.py ~/git/QB64pe/qb64pe`: plays 12 games in an earlier commit and in the current code, and compares score, board and sounds on every frame (which sound, not how loud). About 30 seconds, or 55 the first time. `--seeds 4 --frames 1500` is enough while looking for a mistake. It leaves out the mouse.
 - `node --js-regexp-modifiers web/build.js dist/web && node web/check.js dist/web`: plays the browser build in Chrome, with keyboard, mouse and touch. About 30 seconds.
 
-The new game design changes the games on purpose, so `compare.py` will need a new `REFERENCE`, or to be retired.
+`compare.py` switches off the rules that are new in 2.0 (`NEW_RULES`), and compares the rest. `test_board.sh` checks the new ones.
 
 ## 3. Playing it on a phone
 
 `web/project.sh` packs `web/shades-web.zip`. Commit and push it, then open `https://qbjs.org/?mode=auto&src=https://raw.githubusercontent.com/FellippeHeitor/Cloned-Shades/<full commit hash>/web/shades-web.zip`. Use the full hash: GitHub can serve an old file for a few minutes when the link uses a branch name.
 
-## 4. Next: the new game design
+## 4. The new game design
 
-Starting values, to be tuned by playing: speed that rises every 10 lines or 60 blocks, and more points for each merge in a chain. (The landing beam, the name and the look are done.)
+Done, to be tuned by playing:
+
+- A new level every 60 blocks or 10 rows (`LevelUpBlocks` and `LevelUpLines` in `src/types.bi`). Each adds to the speed the percentage in the table of `src/modes.bm`: Zen 10, Normal 15, Flash 12, Fill 0. The most is `MaxSpeed`.
+- The nth merge of a chain, or nth row from one block, is worth n times its points. Not in Fill, where they are mistakes.
+- Highscores of 2.0 are in 16 new bytes at the end of `shades.dat`. The old ones are kept and not shown.
+
+Next: tuning, then renaming the app, the files and the repository, and the release.
 
 ## Decided by Fellippe
 

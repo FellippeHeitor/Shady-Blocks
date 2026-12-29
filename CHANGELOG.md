@@ -7,6 +7,9 @@
 - New fonts, menus, score, end screen and warnings, always sharp at the size of the window.
 - Effects: blocks slide sideways, land with a bounce and leave a trail when dropped. Merges and rows throw sparks and show their points.
 - A beam shows where the block will land.
+- Levels: every 60 blocks or 10 rows, whichever comes first, blocks fall a little faster. Fill mode stays at the same speed.
+- Chains: the second merge made by one block is worth double, the third triple, and so on. So are rows cleared by the same block.
+- Highscores start again, since points are different. The old ones stay in `shades.dat`, which version 1.1 can still read.
 - New sound effects, all tuned to the songs. Merges climb a scale, so a chain of them plays a tune, and the menus are no longer silent.
 - New songs for the menu, Zen, Fill, Flash and the danger warning, in the style of the one for Normal, which stays.
 - Five sets of colors to choose from: Dusk, Aurora, Ember, Ocean and Blossom. They replace the four palettes and the automatic change.
