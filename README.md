@@ -56,6 +56,14 @@ To make the macOS app, run `tools/make_macos_app.sh path/to/qb64pe`. To check th
 
 The code is in `shadyblocks.bas` and the `src/` folder; `shadyblocks.bas` lists what each file does. After changing how the code is organized, `tools/compare.py path/to/qb64pe` plays the same games in an earlier version and in yours, and reports any difference.
 
+## How it was made
+
+`shadyblocksTutorial.bas` is an animated tour of the game in 56 steps: first the rules, with plain numbers, and then the looks and the sound. Compile it like the game and keep the `assets/` folder next to it. It runs the code in `src/` and shows it next to each step.
+
+After changing the game, run the tutorial from this folder with `-check report.txt` to find out if any lesson is out of date, and with `-excerpts` to copy the game's code again. The top of the file lists the other options.
+
+## In the browser
+
 The same code also runs in the browser: see [web/README.md](web/README.md).
 
 ## More

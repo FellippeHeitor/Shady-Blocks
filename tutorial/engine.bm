@@ -1,0 +1,1161 @@
+'The tutorial's machinery: steps, code panel, input, tools for drawing on the stage, and
+'the game's own view. Nothing here is about a lesson in particular.
+
+'Lessons, for tutorial/lessons.bm ----------------------------------------
+
+SUB Chapter (Title AS STRING)
+    TotalChapters = TotalChapters + 1
+    ChapterTitle(TotalChapters) = Title
+    ChapterStart(TotalChapters) = TotalSteps + 1
+END SUB
+
+SUB NewStep (Title AS STRING, Visual AS LONG, Phase AS LONG)
+    TotalSteps = TotalSteps + 1
+    LessonTitle(TotalSteps) = Title
+    Lesson(TotalSteps).Chapter = TotalChapters
+    Lesson(TotalSteps).Visual = Visual
+    Lesson(TotalSteps).Phase = Phase
+    Lesson(TotalSteps).FirstCode = TotalCode + 1
+    Lesson(TotalSteps).LastCode = TotalCode
+END SUB
+
+SUB Say (Text AS STRING)
+    IF LEN(LessonText(TotalSteps)) > 0 THEN LessonText(TotalSteps) = LessonText(TotalSteps) + " "
+    LessonText(TotalSteps) = LessonText(TotalSteps) + Text
+END SUB
+
+SUB Mark (Text AS STRING)
+    'Every line of code with this text in it gets highlighted
+    LessonMarks(TotalSteps) = LessonMarks(TotalSteps) + Text + CHR$(10)
+END SUB
+
+SUB AddCode (Text AS STRING, Kind AS LONG)
+    TotalCode = TotalCode + 1
+    CodeText(TotalCode) = Text
+    CodeKind(TotalCode) = Kind
+    Lesson(TotalSteps).LastCode = TotalCode
+END SUB
+
+SUB Idea (Text AS STRING)
+    'A line of code written for the lesson
+    DIM IsNew AS LONG
+
+    IF Lesson(TotalSteps).LastCode < Lesson(TotalSteps).FirstCode THEN
+        IsNew = True
+    ELSEIF CodeKind(TotalCode) <> CODEIDEA THEN
+        IsNew = True
+    END IF
+    IF IsNew THEN AddCode "The idea", CODEHEAD
+    AddCode Text, CODEIDEA
+END SUB
+
+SUB Game (File AS STRING, After AS STRING, From AS STRING, Final AS STRING)
+    'Lines of a file of the game: from the one that starts with From, somewhere after the one
+    'that starts with After, to the one that starts with Final (or just one, if it is empty)
+    DIM i AS LONG, First AS LONG, Last AS LONG, Indent AS LONG, n AS LONG
+
+    First = 1
+    IF LEN(After) > 0 THEN First = FindLine&(File, After, 1)
+    IF First > 0 THEN
+        IF LEN(After) > 0 THEN SourceUsed(First) = True
+        First = FindLine&(File, From, First)
+    END IF
+    IF First > 0 THEN
+        IF LEN(Final) > 0 THEN Last = FindLine&(File, Final, First) ELSE Last = First
+    END IF
+    IF Last = 0 THEN
+        AddCode "(changed in " + File + ": " + From + ")", CODEHEAD
+        Problems = Problems + "Step" + STR$(TotalSteps) + ": not found in " + File + ": " + After + " / " + From + " / " + Final + CHR$(10)
+        EXIT SUB
+    END IF
+    AddCode File + ", line " + TRIM$(SourceNumber(First)), CODEHEAD
+    Indent = 999
+    FOR i = First TO Last
+        n = LEN(SourceText(i)) - LEN(LTRIM$(SourceText(i)))
+        IF LEN(LTRIM$(SourceText(i))) > 0 AND n < Indent THEN Indent = n
+    NEXT i
+    FOR i = First TO Last
+        AddCode MID$(SourceText(i), Indent + 1), CODEGAME
+        SourceUsed(i) = True
+    NEXT i
+END SUB
+
+FUNCTION FindLine& (File AS STRING, Text AS STRING, First AS LONG)
+    DIM i AS LONG
+
+    FindLine& = 0
+    FOR i = First TO TotalSource
+        IF SourceFile(i) = File THEN
+            IF LEFT$(LTRIM$(SourceText(i)), LEN(Text)) = Text THEN
+                FindLine& = i
+                EXIT FUNCTION
+            END IF
+        END IF
+    NEXT i
+END FUNCTION
+
+SUB SrcAt (File AS STRING, Number AS LONG)
+    'The next lines of code are from here
+    NextSourceFile = File
+    NextSourceNumber = Number
+END SUB
+
+SUB Src (Text AS STRING)
+    TotalSource = TotalSource + 1
+    SourceText(TotalSource) = Text
+    SourceFile(TotalSource) = NextSourceFile
+    SourceNumber(TotalSource) = NextSourceNumber
+    NextSourceNumber = NextSourceNumber + 1
+END SUB
+
+$IF WIN OR MAC OR LINUX THEN
+    SUB LoadSource
+        'The whole game, to choose the excerpts again
+        LoadFile "shadyblocks.bas", "shadyblocks.bas"
+        LoadFile "types.bi", "src/types.bi"
+        LoadFile "board.bm", "src/board.bm"
+        LoadFile "modes.bm", "src/modes.bm"
+        LoadFile "states.bm", "src/states.bm"
+        LoadFile "render.bm", "src/render.bm"
+        LoadFile "look.bm", "src/look.bm"
+        LoadFile "effects.bm", "src/effects.bm"
+        LoadFile "audio.bm", "src/audio.bm"
+        LoadFile "input.bm", "src/input.bm"
+    END SUB
+
+    SUB LoadFile (File AS STRING, Path AS STRING)
+        DIM Text AS STRING
+
+        IF _FILEEXISTS(Path) = 0 THEN
+            Problems = Problems + "Not found: " + Path + CHR$(10)
+            EXIT SUB
+        END IF
+        SrcAt File, 1
+        OPEN Path FOR INPUT AS #1
+        DO UNTIL EOF(1)
+            LINE INPUT #1, Text
+            Src Text
+        LOOP
+        CLOSE #1
+    END SUB
+
+    SUB WriteExcerpts
+        DIM i AS LONG, j AS LONG, Text AS STRING, Quote AS STRING, WasUsed AS LONG
+
+        IF LEN(Problems) > 0 THEN 'better the old ones than half of them
+            OPEN "tutorial/problems.txt" FOR OUTPUT AS #1
+            PRINT #1, Problems;
+            CLOSE #1
+            EXIT SUB
+        END IF
+        Quote = CHR$(34)
+        OPEN "tutorial/excerpts.bm" FOR OUTPUT AS #1
+        PRINT #1, "'The lines of the game that the lessons show. Written by the option -excerpts: don't edit."
+        PRINT #1, ""
+        PRINT #1, "SUB DefineExcerpts"
+        FOR i = 1 TO TotalSource
+            IF SourceUsed(i) THEN
+                IF i > 1 THEN
+                    IF SourceFile(i) <> SourceFile(i - 1) THEN WasUsed = False
+                END IF
+                IF WasUsed = False THEN PRINT #1, "    SrcAt " + Quote + SourceFile(i) + Quote + "," + STR$(SourceNumber(i))
+                Text = SourceText(i)
+                j = INSTR(Text, Quote)
+                DO WHILE j > 0
+                    Text = LEFT$(Text, j - 1) + Quote + " + CHR$(34) + " + Quote + MID$(Text, j + 1)
+                    j = INSTR(j + 16, Text, Quote)
+                LOOP
+                PRINT #1, "    Src " + Quote + Text + Quote
+            END IF
+            WasUsed = SourceUsed(i)
+        NEXT i
+        PRINT #1, "END SUB"
+        CLOSE #1
+    END SUB
+
+    SUB CheckLessons (File AS STRING)
+        DIM i AS LONG, j AS LONG, n AS LONG, First AS LONG, Marks AS STRING, p AS LONG, q AS LONG, Found AS LONG
+
+        FOR i = 1 TO TotalSteps
+            n = DrawText&(0, 0, StageW - 48, LessonText(i), False)
+            IF n > 5 THEN Problems = Problems + "Step" + STR$(i) + ": text has" + STR$(n) + " lines" + CHR$(10)
+            n = DrawCode&(i, False)
+            IF n > FootTop + 40 THEN Problems = Problems + "Step" + STR$(i) + ": code ends at" + STR$(n) + CHR$(10)
+            Marks = LessonMarks(i)
+            p = 1
+            DO
+                q = INSTR(p, Marks, CHR$(10))
+                IF q = 0 THEN EXIT DO
+                Found = False
+                FOR j = Lesson(i).FirstCode TO Lesson(i).LastCode
+                    IF INSTR(CodeText(j), MID$(Marks, p, q - p)) > 0 THEN Found = True
+                NEXT j
+                IF Found = False THEN Problems = Problems + "Step" + STR$(i) + ": nothing to highlight for " + MID$(Marks, p, q - p) + CHR$(10)
+                p = q + 1
+            LOOP
+        NEXT i
+
+        'Are the excerpts still the same as the game's files?
+        n = TotalSource
+        LoadSource
+        First = n + 1
+        FOR i = 1 TO n
+            Found = False
+            FOR j = First TO TotalSource
+                IF SourceFile(j) = SourceFile(i) AND SourceNumber(j) = SourceNumber(i) THEN
+                    IF SourceText(j) = SourceText(i) THEN Found = True
+                    EXIT FOR
+                END IF
+            NEXT j
+            IF Found = False THEN Problems = Problems + "Out of date: " + SourceFile(i) + STR$(SourceNumber(i)) + ": " + SourceText(i) + CHR$(10)
+        NEXT i
+
+        OPEN File FOR OUTPUT AS #1
+        PRINT #1, Problems;
+        PRINT #1, "Checked"; TotalSteps; "steps in"; TotalChapters; "chapters"
+        CLOSE #1
+    END SUB
+$END IF
+
+SUB GoToStep (n AS LONG)
+    DIM i AS LONG
+
+    Current = n
+    T = 0
+    ShowContents = False
+    FOR i = 1 TO 10
+        SliderTouched(i) = False
+    NEXT i
+    SliderGrab = 0
+    UserPlaying = 0
+    TurnCount = 0
+    TurnWait = 0
+    'The game as if it had just been opened
+    StopSongs
+    Settings.MusicOn = False
+    Settings.SoundOn = WantedSound
+    SetupModes
+    IF Settings.ColorMode <> 0 THEN
+        Settings.ColorMode = 0
+        IF ViewNow > 0 THEN
+            Zoom = ViewZoom
+            ApplyTheme
+            Zoom = 1
+        END IF
+    END IF
+    EmptyGame
+    ActiveMarks = LessonMarks(n)
+    PanelDirty = True
+END SUB
+
+SUB SetMarks (Text AS STRING)
+    'For code that lights up along with the animation
+    IF ActiveMarks <> Text + CHR$(10) THEN
+        ActiveMarks = Text + CHR$(10)
+        PanelDirty = True
+    END IF
+END SUB
+
+SUB AddMark (Text AS STRING)
+    IF INSTR(ActiveMarks, Text + CHR$(10)) = 0 THEN
+        ActiveMarks = ActiveMarks + Text + CHR$(10)
+        PanelDirty = True
+    END IF
+END SUB
+
+'Input ----------------------------------------------------------------------
+
+SUB ReadInput
+    DIM WasDown AS LONG, i AS LONG, WinX AS SINGLE, WinY AS SINGLE, OnButton AS LONG
+
+    WasDown = IsDown
+    DO WHILE _MOUSEINPUT: LOOP
+    WinX = _MOUSEX
+    WinY = _MOUSEY
+    PointX = WinX
+    PointY = WinY - StageTop
+    IsDown = _MOUSEBUTTON(1)
+    Clicked = False
+    IF IsDown <> 0 AND WasDown = 0 THEN Clicked = True
+    IF IsDown = 0 THEN SliderGrab = 0
+    OnStage = False
+    IF PointX < StageW AND PointY >= 0 AND PointY < StageH THEN OnStage = True
+
+    IF WinY > FootTop AND WinY < WinH THEN
+        FOR i = 1 TO 4
+            IF WinX > ButtonLeft&(i) AND WinX < ButtonLeft&(i) + ButtonWide&(i) THEN OnButton = i
+        NEXT i
+    END IF
+    IF OnButton <> HoverButton THEN
+        HoverButton = OnButton
+        PanelDirty = True
+    END IF
+
+    KeyCode = _KEYHIT
+    'The game reads INKEY$: the keys of the lessons are not for it
+    DO: LOOP UNTIL INKEY$ = ""
+
+    SELECT CASE KeyCode
+        CASE 27
+            IF ShowContents THEN
+                ShowContents = False
+            ELSEIF InBrowser& = False THEN
+                SYSTEM
+            END IF
+        CASE 19712, 20736: IF Current < TotalSteps THEN GoToStep Current + 1
+        CASE 19200, 18688: IF Current > 1 THEN GoToStep Current - 1
+        CASE 67, 99, 9: ShowContents = -1 - ShowContents
+        CASE 77, 109: ToggleSound
+    END SELECT
+
+    IF Clicked THEN
+        SELECT CASE OnButton
+            CASE 1: IF Current > 1 THEN GoToStep Current - 1
+            CASE 2: IF Current < TotalSteps THEN GoToStep Current + 1
+            CASE 3: ShowContents = -1 - ShowContents
+            CASE 4: ToggleSound
+        END SELECT
+        IF ShowContents <> 0 AND OnStage <> 0 THEN
+            i = ContentsAt&(PointX, PointY)
+            IF i > 0 THEN
+                GoToStep ChapterStart(i)
+                Clicked = False 'or it would reach what the new step has there
+            END IF
+        END IF
+    END IF
+END SUB
+
+SUB ToggleSound
+    WantedSound = -1 - WantedSound
+    IF WantedSound THEN NeedSounds
+    Settings.SoundOn = WantedSound
+    PanelDirty = True
+END SUB
+
+SUB NeedSounds
+    'They take a moment to load, so only when they are going to be heard
+    IF SoundsLoaded THEN EXIT SUB
+    SoundsLoaded = True
+    LoadSounds
+END SUB
+
+SUB StopSongs
+    DIM i AS LONG
+
+    FOR i = 1 TO 4
+        StopSong i
+    NEXT i
+END SUB
+
+FUNCTION Slider! (id AS LONG, Left AS SINGLE, Top AS SINGLE, Wide AS SINGLE, Label AS STRING, Lowest AS SINGLE, Highest AS SINGLE, Value AS SINGLE)
+    'Draws a slider and gives back its value, changed if the mouse is dragging it
+    DIM v AS SINGLE, Part AS SINGLE
+
+    v = Value
+    IF Clicked <> 0 AND PointX > Left - 12 AND PointX < Left + Wide + 12 AND PointY > Top + 12 AND PointY < Top + 42 THEN
+        SliderGrab = id
+        SliderTouched(id) = True
+    END IF
+    IF SliderGrab = id THEN v = Lowest + (Highest - Lowest) * Limit!((PointX - Left) / Wide, 0, 1)
+    Part = Limit!((v - Lowest) / (Highest - Lowest), 0, 1)
+    RoundBox Left - 14, Top - 8, Wide + 28, 48, 10, &HD0201D2E~&
+    Txt Left, Top, Label, cText
+    RoundBox Left, Top + 24, Wide, 5, 2.5, cLine
+    RoundBox Left, Top + 24, Wide * Part, 5, 2.5, cOrange
+    Disc Left + Wide * Part, Top + 26.5, 8, cOrange
+    Slider! = v
+END FUNCTION
+
+FUNCTION StageButton& (Left AS SINGLE, Top AS SINGLE, Wide AS SINGLE, High AS SINGLE, Text AS STRING, Lit AS LONG)
+    'Draws a button and returns True when it is clicked
+    DIM Over AS LONG, Tint AS _UNSIGNED LONG
+
+    IF PointX > Left AND PointX < Left + Wide AND PointY > Top AND PointY < Top + High THEN Over = True
+    Tint = cLine
+    IF Over THEN Tint = &HFF5A5480~&
+    IF Lit THEN Tint = &HFFC2602E~&
+    RoundBox Left, Top, Wide, High, 12, Tint
+    TxtC Left + Wide / 2, Top + High / 2 - 6, Text, cWhite
+    StageButton& = False
+    IF Over <> 0 AND Clicked <> 0 THEN StageButton& = True
+END FUNCTION
+
+'Panels ---------------------------------------------------------------------
+
+SUB LoadFonts
+    DIM i AS LONG, Size AS SINGLE, Path AS STRING
+
+    FOR i = 1 TO 2
+        IF i = ALLVIEW THEN Size = StageH / CanvasHeight ELSE Size = .8
+        ViewFonts(i, LOGOFONT) = _LOADFONT("assets/fonts/Righteous-Regular.ttf", INT(118 * Size))
+        ViewFonts(i, TITLEFONT) = _LOADFONT("assets/fonts/Righteous-Regular.ttf", INT(58 * Size))
+        ViewFonts(i, NUMBERFONT) = _LOADFONT("assets/fonts/Righteous-Regular.ttf", INT(42 * Size))
+        ViewFonts(i, MENUFONT) = _LOADFONT("assets/fonts/VarelaRound-Regular.ttf", INT(32 * Size))
+        ViewFonts(i, TEXTFONT) = _LOADFONT("assets/fonts/VarelaRound-Regular.ttf", INT(24 * Size))
+        ViewFonts(i, SMALLFONT) = _LOADFONT("assets/fonts/VarelaRound-Regular.ttf", INT(19 * Size))
+    NEXT i
+    UiFonts(HUGETEXT) = _LOADFONT("assets/fonts/Righteous-Regular.ttf", 48)
+    UiFonts(TITLETEXT) = _LOADFONT("assets/fonts/Righteous-Regular.ttf", 28)
+    UiFonts(BODYTEXT) = _LOADFONT("assets/fonts/VarelaRound-Regular.ttf", 20)
+    UiFonts(LABELTEXT) = _LOADFONT("assets/fonts/VarelaRound-Regular.ttf", 17)
+    UiFonts(TINYTEXT) = _LOADFONT("assets/fonts/VarelaRound-Regular.ttf", 14)
+    $IF WEB THEN
+        CodeFont = _LOADFONT("Menlo, Consolas, 'DejaVu Sans Mono', monospace", 13)
+    $END IF
+    $IF WIN OR MAC OR LINUX THEN
+        RESTORE CodeFonts
+        FOR i = 1 TO 4
+            READ Path
+            IF CodeFont <= 0 AND _FILEEXISTS(Path) <> 0 THEN CodeFont = _LOADFONT(Path, 15, "MONOSPACE")
+        NEXT i
+        IF CodeFont <= 0 THEN CodeFont = 16
+    $END IF
+    EXIT SUB
+    CodeFonts:
+    DATA "/System/Library/Fonts/Menlo.ttc","C:\Windows\Fonts\consola.ttf"
+    DATA "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf","/usr/share/fonts/TTF/DejaVuSansMono.ttf"
+END SUB
+
+FUNCTION ButtonLeft& (n AS LONG)
+    IF n <= 2 THEN ButtonLeft& = 24 + (n - 1) * 108 ELSE ButtonLeft& = 240 + (n - 3) * 138
+END FUNCTION
+
+FUNCTION ButtonWide& (n AS LONG)
+    IF n <= 2 THEN ButtonWide& = 100 ELSE ButtonWide& = 130
+END FUNCTION
+
+SUB DrawPanels
+    DIM n AS LONG, Text AS STRING
+
+    PanelDirty = False
+    'All but the stage
+    LINE (0, 0)-(WinW, StageTop - 1), cPanel, BF
+    LINE (0, TextTop)-(StageW - 1, WinH), cPanel, BF
+    LINE (CodeLeft, StageTop)-(WinW, WinH), cCode, BF
+    LINE (CodeLeft, StageTop)-(CodeLeft, WinH), cLine
+    LINE (0, StageTop - 3)-(WinW, StageTop - 1), cLine, BF
+    LINE (0, StageTop - 3)-(WinW * Current / TotalSteps, StageTop - 1), cOrange, BF
+
+    n = Lesson(Current).Chapter
+    IF n < LooksChapter THEN Text = "Part 1: the rules" ELSE Text = "Part 2: the looks"
+    Txt 24, 14, Text, cDim
+    TxtC StageW / 2, 14, TRIM$(n) + ".  " + ChapterTitle(n), cText
+    TxtR WinW - 24, 14, "Step " + TRIM$(Current) + " of " + TRIM$(TotalSteps), cDim
+
+    PutText UiFonts(TITLETEXT), True, 24, TextTop + 14, LessonTitle(Current), -1, cOrange
+    n = DrawText&(24, TextTop + 48, StageW - 48, LessonText(Current), True)
+
+    PanelButton 1, "<  Back", Current > 1
+    PanelButton 2, "Next  >", Current < TotalSteps
+    PanelButton 3, "C  Contents", True
+    IF WantedSound THEN PanelButton 4, "M  Sound: on", True ELSE PanelButton 4, "M  Sound: off", True
+    TxtR StageW - 14, FootTop + 17, Hint, cGreen
+    n = DrawCode&(Current, True)
+END SUB
+
+SUB PanelButton (n AS LONG, Text AS STRING, Enabled AS LONG)
+    DIM Tint AS _UNSIGNED LONG
+
+    Tint = cLine
+    IF HoverButton = n AND Enabled <> 0 THEN Tint = &HFF5A5480~&
+    IF n = 2 AND Enabled <> 0 THEN
+        Tint = &HFFC2602E~&
+        IF HoverButton = n THEN Tint = &HFFDE7844~&
+    END IF
+    RoundBox ButtonLeft&(n), FootTop + 6, ButtonWide&(n), 34, 14, Tint
+    IF Enabled THEN Tint = cWhite ELSE Tint = &HFF6A6684~&
+    TxtC ButtonLeft&(n) + ButtonWide&(n) / 2, FootTop + 17, Text, Tint
+END SUB
+
+FUNCTION DrawText& (Left AS LONG, Top AS LONG, Wide AS LONG, Text AS STRING, Visible AS LONG)
+    'Word-wrapped text. Returns how many lines it takes.
+    DIM p AS LONG, q AS LONG, Word AS STRING, Row AS STRING, Count AS LONG
+
+    p = 1
+    DO WHILE p <= LEN(Text)
+        q = INSTR(p, Text, " ")
+        IF q = 0 THEN q = LEN(Text) + 1
+        Word = MID$(Text, p, q - p)
+        _FONT UiFonts(BODYTEXT)
+        IF LEN(Row) = 0 THEN
+            Row = Word
+        ELSEIF _PRINTWIDTH(Row + " " + Word) > Wide THEN
+            IF Visible THEN PutText UiFonts(BODYTEXT), False, Left, Top + Count * 24, Row, -1, cText
+            Count = Count + 1
+            Row = Word
+        ELSE
+            Row = Row + " " + Word
+        END IF
+        p = q + 1
+    LOOP
+    IF Visible THEN PutText UiFonts(BODYTEXT), False, Left, Top + Count * 24, Row, -1, cText
+    DrawText& = Count + 1
+END FUNCTION
+
+FUNCTION DrawCode& (n AS LONG, Visible AS LONG)
+    'Code of a step, long lines wrapped. Returns where it ends.
+    DIM i AS LONG, Top AS LONG, Rest AS STRING, Piece AS STRING, Cells AS LONG, Indent AS LONG, p AS LONG, Lit AS LONG
+    DIM CellW AS SINGLE
+
+    _FONT CodeFont
+    CellW = _PRINTWIDTH("WWWWWWWWWW") / 10
+    Cells = INT((CodeW - 30) / CellW)
+    Top = StageTop + 10
+    FOR i = Lesson(n).FirstCode TO Lesson(n).LastCode
+        IF CodeKind(i) = CODEHEAD THEN
+            IF i > Lesson(n).FirstCode THEN Top = Top + 10
+            IF Visible THEN
+                _FONT CodeFont
+                COLOR cDim, _RGBA32(0, 0, 0, 0)
+                _PRINTSTRING (CodeLeft + 20, Top), CodeText(i)
+                LINE (CodeLeft + 30 + LEN(CodeText(i)) * CellW, Top + 8)-(WinW - 20, Top + 8), cLine
+            END IF
+            Top = Top + 23
+        ELSE
+            Rest = CodeText(i)
+            Indent = LEN(Rest) - LEN(LTRIM$(Rest)) + 4
+            Lit = False
+            IF Visible <> 0 THEN Lit = IsMarked&(CodeText(i))
+            InComment = False
+            DO
+                Piece = Rest
+                IF LEN(Rest) > Cells THEN
+                    p = Cells
+                    DO WHILE p > Indent + 10
+                        IF MID$(Rest, p, 1) = " " THEN EXIT DO
+                        p = p - 1
+                    LOOP
+                    IF p <= Indent + 10 THEN p = Cells
+                    Piece = LEFT$(Rest, p)
+                    Rest = SPACE$(Indent) + LTRIM$(MID$(Rest, p + 1))
+                ELSE
+                    Rest = ""
+                END IF
+                IF Lit THEN
+                    LINE (CodeLeft + 1, Top - 1)-(WinW, Top + 16), &HFF3E2A26~&, BF
+                    LINE (CodeLeft + 1, Top - 1)-(CodeLeft + 5, Top + 16), cOrange, BF
+                END IF
+                IF Visible THEN CodeRow CodeLeft + 20, Top, Piece, CellW
+                Top = Top + 18
+            LOOP WHILE LEN(Rest) > 0
+        END IF
+    NEXT i
+    DrawCode& = Top
+END FUNCTION
+
+FUNCTION IsMarked& (Text AS STRING)
+    DIM p AS LONG, q AS LONG
+
+    IsMarked& = False
+    p = 1
+    DO
+        q = INSTR(p, ActiveMarks, CHR$(10))
+        IF q = 0 THEN EXIT FUNCTION
+        IF q > p THEN
+            IF INSTR(Text, MID$(ActiveMarks, p, q - p)) > 0 THEN
+                IsMarked& = True
+                EXIT FUNCTION
+            END IF
+        END IF
+        p = q + 1
+    LOOP
+END FUNCTION
+
+SUB CodeRow (Left AS LONG, Top AS LONG, Text AS STRING, CellW AS SINGLE)
+    'One row of code, colored. Sets InComment if it ends in one, for the next row of a
+    'wrapped line.
+    DIM i AS LONG, j AS LONG, Letter AS STRING, Tint AS _UNSIGNED LONG, Word AS STRING
+
+    IF LEN(Keywords) = 0 THEN
+        Keywords = "|AS|ELSE|ELSEIF|END|IF|THEN|FOR|TO|NEXT|STEP|DO|LOOP|UNTIL|WHILE|SUB|FUNCTION|SELECT|CASE|IS|TYPE|CONST|DIM|SHARED|STATIC|LINE|SIN|COS|SQR|ABS|INT|RND|SGN|AND|OR|NOT|MOD|EXIT|BF|STRING|SINGLE|DOUBLE|LONG|READ|DATA|TIMER|RESTORE|CHR|MID|COLOR|INKEY|SYSTEM|"
+        Keywords = Keywords + "_LIMIT|_DISPLAY|_RGB32|_RGBA32|_RED32|_GREEN32|_BLUE32|_ALPHA32|_WIDTH|_HEIGHT|_DEST|_MOUSEX|_MOUSEY|_MOUSEBUTTON|_MOUSEINPUT|_NEWIMAGE|_PUTIMAGE|_FONT|_FONTHEIGHT|_PRINTWIDTH|_PRINTSTRING|_SNDPLAYCOPY|_SNDOPEN|_SNDVOL|_SNDLOOP|_UNSIGNED|"
+    END IF
+    i = 1
+    DO WHILE i <= LEN(Text)
+        Letter = MID$(Text, i, 1)
+        j = i + 1
+        IF Letter = " " THEN
+            'nothing to draw
+        ELSEIF InComment <> 0 OR Letter = "'" THEN
+            InComment = True
+            Tint = &HFF8CB08A~&
+            j = LEN(Text) + 1
+        ELSEIF Letter = CHR$(34) THEN
+            Tint = &HFFF0B48C~&
+            j = INSTR(i + 1, Text, CHR$(34)) + 1
+            IF j = 1 THEN j = LEN(Text) + 1
+        ELSEIF IsWord&(Letter) THEN
+            DO WHILE j <= LEN(Text)
+                IF IsWord&(MID$(Text, j, 1)) = 0 THEN EXIT DO
+                j = j + 1
+            LOOP
+            Word = MID$(Text, i, j - i)
+            Tint = cText
+            IF INSTR("0123456789", Letter) > 0 OR INSTR("0123456789", MID$(Word + "x", 2, 1)) > 0 AND Letter = "." THEN Tint = &HFFC8A0FF~&
+            IF INSTR(Keywords, "|" + Word + "|") > 0 THEN Tint = cBlue
+        ELSE
+            Tint = cDim
+        END IF
+        IF Letter <> " " THEN
+            _FONT CodeFont
+            COLOR Tint, _RGBA32(0, 0, 0, 0)
+            _PRINTSTRING (Left + (i - 1) * CellW, Top), MID$(Text, i, j - i)
+        END IF
+        i = j
+    LOOP
+END SUB
+
+FUNCTION IsWord& (Letter AS STRING)
+    IsWord& = False
+    IF INSTR("ABCDEFGHIJKLMNOPQRSTUVWXYZ_.0123456789", UCASE$(Letter)) > 0 THEN IsWord& = True
+END FUNCTION
+
+FUNCTION ContentsAt& (Left AS SINGLE, Top AS SINGLE)
+    'The chapter at this place of the contents page
+    DIM i AS LONG
+
+    ContentsAt& = 0
+    IF Top < 90 THEN EXIT FUNCTION
+    i = INT((Top - 90) / 38)
+    IF Left < StageW / 2 THEN
+        IF i < LooksChapter - 1 THEN ContentsAt& = i + 1
+    ELSE
+        i = i + LooksChapter
+        IF i <= TotalChapters THEN ContentsAt& = i
+    END IF
+END FUNCTION
+
+SUB DrawContents
+    DIM i AS LONG, Left AS LONG, Top AS LONG, Over AS LONG, Tint AS _UNSIGNED LONG
+
+    Hint = "Click a chapter"
+    IF OnStage THEN Over = ContentsAt&(PointX, PointY)
+    Heading 40, 40, "The rules", cOrange
+    Heading StageW / 2 + 20, 40, "The looks", cOrange
+    FOR i = 1 TO TotalChapters
+        IF i < LooksChapter THEN
+            Left = 40
+            Top = 90 + (i - 1) * 38
+        ELSE
+            Left = StageW / 2 + 20
+            Top = 90 + (i - LooksChapter) * 38
+        END IF
+        IF i = Over THEN RoundBox Left - 14, Top, StageW / 2 - 50, 34, 10, cLine
+        Tint = cText
+        IF i = Lesson(Current).Chapter THEN Tint = cOrange
+        Txt Left, Top + 11, TRIM$(i) + ".  " + ChapterTitle(i), Tint
+    NEXT i
+END SUB
+
+SUB NextFrame
+    'Waits for the time to draw again
+    $IF JAVASCRIPT THEN
+        // Browser timers drift against the screen, so follow its refresh instead
+        var c = window.tutorialClock = window.tutorialClock || { last: 0, owed: 0, rested: 0 };
+        if (performance.now() - c.rested > 400) {
+            // QBJS pauses by itself after 1 second without _LIMIT
+            await QB.sub__Limit(1000);
+            c.rested = performance.now();
+        }
+        do {
+            var now = await new Promise(function (done) { requestAnimationFrame(done); });
+            if (QB.halted()) return;
+            c.owed += (now - c.last) * 60 / 1000;
+            c.last = now;
+        } while (c.owed < .6);
+        c.owed = Math.min(c.owed - 1, .4);
+    $END IF
+    $IF WIN OR MAC OR LINUX THEN
+        _LIMIT 60
+    $END IF
+END SUB
+
+'Drawing on the stage ---------------------------------------------------------
+
+SUB PutText (Font AS LONG, IsTitle AS LONG, Left AS SINGLE, Top AS SINGLE, Text AS STRING, Align AS LONG, Tint AS _UNSIGNED LONG)
+    'Like WriteText in the game: Top is where the capitals start
+    DIM Above AS SINGLE
+
+    _FONT Font
+    $IF WIN OR MAC OR LINUX THEN
+        IF IsTitle THEN Above = _FONTHEIGHT * .093 ELSE Above = _FONTHEIGHT * .065
+    $END IF
+    $IF WEB THEN
+        IF IsTitle THEN Above = _FONTHEIGHT * .207 ELSE Above = _FONTHEIGHT * .238
+    $END IF
+    COLOR Tint, _RGBA32(0, 0, 0, 0)
+    _PRINTSTRING (INT(Left - _PRINTWIDTH(Text) * (Align + 1) / 2 + .5), INT(Top - Above + .5)), Text
+END SUB
+
+SUB Txt (Left AS SINGLE, Top AS SINGLE, Text AS STRING, Tint AS _UNSIGNED LONG)
+    PutText UiFonts(LABELTEXT), False, Left, Top, Text, -1, Tint
+END SUB
+
+SUB TxtC (Middle AS SINGLE, Top AS SINGLE, Text AS STRING, Tint AS _UNSIGNED LONG)
+    PutText UiFonts(LABELTEXT), False, Middle, Top, Text, 0, Tint
+END SUB
+
+SUB TxtR (Right AS SINGLE, Top AS SINGLE, Text AS STRING, Tint AS _UNSIGNED LONG)
+    PutText UiFonts(LABELTEXT), False, Right, Top, Text, 1, Tint
+END SUB
+
+SUB Tiny (Middle AS SINGLE, Top AS SINGLE, Text AS STRING, Tint AS _UNSIGNED LONG)
+    PutText UiFonts(TINYTEXT), False, Middle, Top, Text, 0, Tint
+END SUB
+
+SUB Heading (Left AS SINGLE, Top AS SINGLE, Text AS STRING, Tint AS _UNSIGNED LONG)
+    PutText UiFonts(TITLETEXT), True, Left, Top, Text, -1, Tint
+END SUB
+
+SUB HeadingC (Middle AS SINGLE, Top AS SINGLE, Text AS STRING, Tint AS _UNSIGNED LONG)
+    PutText UiFonts(TITLETEXT), True, Middle, Top, Text, 0, Tint
+END SUB
+
+SUB HugeC (Middle AS SINGLE, Top AS SINGLE, Text AS STRING, Tint AS _UNSIGNED LONG)
+    PutText UiFonts(HUGETEXT), True, Middle, Top, Text, 0, Tint
+END SUB
+
+SUB Tag (Middle AS SINGLE, CenterY AS SINGLE, Text AS STRING, Tint AS _UNSIGNED LONG)
+    'Text over a dark plate
+    DIM Wide AS LONG
+
+    _FONT UiFonts(LABELTEXT)
+    Wide = _PRINTWIDTH(Text)
+    RoundBox Middle - Wide / 2 - 10, CenterY - 14, Wide + 20, 28, 9, &HE0141220~&
+    TxtC Middle, CenterY - 6, Text, Tint
+END SUB
+
+FUNCTION Num$ (Value AS SINGLE, Decimals AS LONG)
+    DIM Text AS STRING, n AS LONG, Scale AS LONG
+
+    Scale = 1
+    IF Decimals = 1 THEN Scale = 10
+    IF Decimals = 2 THEN Scale = 100
+    n = INT(ABS(Value) * Scale + .5)
+    Text = TRIM$(INT(n / Scale))
+    IF Decimals > 0 THEN Text = Text + "." + RIGHT$("00" + TRIM$(n MOD Scale), Decimals)
+    IF Value < 0 AND n > 0 THEN Text = "-" + Text
+    Num$ = Text
+END FUNCTION
+
+FUNCTION Limit! (Value AS SINGLE, Lowest AS SINGLE, Highest AS SINGLE)
+    Limit! = Value
+    IF Value < Lowest THEN Limit! = Lowest
+    IF Value > Highest THEN Limit! = Highest
+END FUNCTION
+
+FUNCTION Ease! (Value AS SINGLE, First AS SINGLE, Last AS SINGLE)
+    'Goes smoothly from 0 to 1 while Value goes from First to Last
+    DIM Part AS SINGLE
+
+    Part = Limit!((Value - First) / (Last - First), 0, 1)
+    Ease! = Part * Part * (3 - 2 * Part)
+END FUNCTION
+
+SUB Tri2D (X1 AS SINGLE, Y1 AS SINGLE, X2 AS SINGLE, Y2 AS SINGLE, X3 AS SINGLE, Y3 AS SINGLE, Tint AS _UNSIGNED LONG)
+    $IF JAVASCRIPT THEN
+        var g = QB.getImage(QB.func__Dest()).getContext("2d");
+        g.fillStyle = QB.colorToRGB(Tint).rgba();
+        g.beginPath(); g.moveTo(X1, Y1); g.lineTo(X2, Y2); g.lineTo(X3, Y3); g.fill();
+    $END IF
+    $IF WIN OR MAC OR LINUX THEN
+        DIM Before AS LONG
+        Before = _DEST
+        _DEST SolidTexture
+        PSET (0, 0), Tint
+        _DEST Before
+        _MAPTRIANGLE (0, 0)-(0, 0)-(0, 0), SolidTexture TO(X1, Y1)-(X2, Y2)-(X3, Y3)
+    $END IF
+END SUB
+
+SUB Thick (X1 AS SINGLE, Y1 AS SINGLE, X2 AS SINGLE, Y2 AS SINGLE, Wide AS SINGLE, Tint AS _UNSIGNED LONG)
+    $IF JAVASCRIPT THEN
+        var g = QB.getImage(QB.func__Dest()).getContext("2d");
+        g.strokeStyle = QB.colorToRGB(Tint).rgba(); g.lineWidth = Wide;
+        g.beginPath(); g.moveTo(X1, Y1); g.lineTo(X2, Y2); g.stroke();
+    $END IF
+    $IF WIN OR MAC OR LINUX THEN
+        DIM Length AS SINGLE, SideX AS SINGLE, SideY AS SINGLE
+        Length = Distance2!(X1, Y1, X2, Y2)
+        IF Length < .5 THEN EXIT SUB
+        SideX = -(Y2 - Y1) / Length * Wide / 2
+        SideY = (X2 - X1) / Length * Wide / 2
+        Tri2D X1 - SideX, Y1 - SideY, X1 + SideX, Y1 + SideY, X2 + SideX, Y2 + SideY, Tint
+        Tri2D X1 - SideX, Y1 - SideY, X2 + SideX, Y2 + SideY, X2 - SideX, Y2 - SideY, Tint
+    $END IF
+END SUB
+
+FUNCTION Distance2! (X1 AS SINGLE, Y1 AS SINGLE, X2 AS SINGLE, Y2 AS SINGLE)
+    Distance2! = SQR((X2 - X1) * (X2 - X1) + (Y2 - Y1) * (Y2 - Y1))
+END FUNCTION
+
+SUB Arrow (X1 AS SINGLE, Y1 AS SINGLE, X2 AS SINGLE, Y2 AS SINGLE, Tint AS _UNSIGNED LONG)
+    DIM Length AS SINGLE, UnitX AS SINGLE, UnitY AS SINGLE
+
+    Length = Distance2!(X1, Y1, X2, Y2)
+    IF Length < 3 THEN EXIT SUB
+    UnitX = (X2 - X1) / Length
+    UnitY = (Y2 - Y1) / Length
+    Thick X1, Y1, X2 - UnitX * 8, Y2 - UnitY * 8, 3, Tint
+    Tri2D X2, Y2, X2 - UnitX * 13 - UnitY * 6, Y2 - UnitY * 13 + UnitX * 6, X2 - UnitX * 13 + UnitY * 6, Y2 - UnitY * 13 - UnitX * 6, Tint
+END SUB
+
+SUB Dashed (X1 AS SINGLE, Y1 AS SINGLE, X2 AS SINGLE, Y2 AS SINGLE, Tint AS _UNSIGNED LONG)
+    DIM Length AS SINGLE, i AS LONG, Last AS SINGLE
+
+    Length = Distance2!(X1, Y1, X2, Y2)
+    IF Length < 1 THEN EXIT SUB
+    FOR i = 0 TO INT(Length) STEP 10
+        Last = i + 5
+        IF Last > Length THEN Last = Length
+        LINE (X1 + (X2 - X1) * i / Length, Y1 + (Y2 - Y1) * i / Length)-(X1 + (X2 - X1) * Last / Length, Y1 + (Y2 - Y1) * Last / Length), Tint
+    NEXT i
+END SUB
+
+SUB Frame (Left AS SINGLE, Top AS SINGLE, Wide AS SINGLE, High AS SINGLE, Tint AS _UNSIGNED LONG)
+    'Three pixels wide, outwards
+    LINE (Left - 3, Top - 3)-(Left + Wide + 2, Top - 1), Tint, BF
+    LINE (Left - 3, Top + High)-(Left + Wide + 2, Top + High + 2), Tint, BF
+    LINE (Left - 3, Top)-(Left - 1, Top + High - 1), Tint, BF
+    LINE (Left + Wide, Top)-(Left + Wide + 2, Top + High - 1), Tint, BF
+END SUB
+
+SUB BlockAt (Left AS SINGLE, Top AS SINGLE, Scale AS SINGLE, Shade AS LONG)
+    'One of the game's blocks, of any size
+    Zoom = Scale
+    RoundBox Left / Scale + 2, Top / Scale + 2, BlockWidth - 3, BlockHeight - 3, 10, Theme(Shade)
+    DrawWindows Left / Scale, Top / Scale, BlockHeight + 1, Shade
+    Zoom = 1
+END SUB
+
+FUNCTION InkOn~& (Shade AS LONG)
+    'A color to write with on a block
+    IF Shade <= 2 THEN InkOn~& = _RGB32(52, 28, 84) ELSE InkOn~& = _RGB32(255, 243, 210)
+END FUNCTION
+
+SUB CellAt (Left AS SINGLE, Top AS SINGLE, Wide AS SINGLE, High AS SINGLE, Shade AS LONG)
+    'A cell of the table, with its number
+    IF Shade = 0 THEN
+        RoundBox Left + 1, Top + 1, Wide - 2, High - 2, 5, &HFF232034~&
+        TxtC Left + Wide / 2, Top + High / 2 - 6, "0", &HFF4E4968~&
+    ELSE
+        RoundBox Left + 1, Top + 1, Wide - 2, High - 2, 5, Theme(Shade)
+        TxtC Left + Wide / 2, Top + High / 2 - 6, TRIM$(Shade), InkOn~&(Shade)
+    END IF
+END SUB
+
+SUB DrawTable (Left AS SINGLE, Top AS SINGLE, Wide AS SINGLE, High AS SINGLE, TopRow AS LONG, WithFalling AS LONG)
+    'The board as what it is: numbers. Row 1 is at the bottom.
+    DIM Row AS LONG, Column AS LONG, BlockTop AS SINGLE
+
+    FOR Row = 1 TO TopRow
+        TxtR Left - 10, Top + (TopRow - Row) * High + High / 2 - 6, TRIM$(Row), cDim
+        FOR Column = 1 TO Columns
+            CellAt Left + (Column - 1) * Wide, Top + (TopRow - Row) * High, Wide, High, Board(Row, Column).Shade * -Board(Row, Column).State
+        NEXT Column
+    NEXT Row
+    FOR Column = 1 TO Columns
+        TxtC Left + (Column - .5) * Wide, Top + TopRow * High + 8, TRIM$(Column), cDim
+    NEXT Column
+    IF WithFalling = 0 OR BlockPut <> 0 OR State = SPAWNING THEN EXIT SUB
+    BlockTop = Top + TopRow * High - (800 - Y) / (BlockHeight + 1) * High
+    IF BlockTop < Top - High THEN EXIT SUB
+    CellAt Left + (CurrentColumn - 1) * Wide, BlockTop, Wide, High, CurrentShade
+    Frame Left + (CurrentColumn - 1) * Wide + 2, BlockTop + 2, Wide - 4, High - 4, cWhite
+END SUB
+
+'The game's view ----------------------------------------------------------------
+
+SUB UseView (Which AS LONG, Left AS SINGLE)
+    'Chooses how the game is seen, and where on the stage
+    DIM i AS LONG
+
+    ViewLeft = Left
+    IF Which = ViewNow THEN EXIT SUB
+    IF ViewNow > 0 THEN _FREEIMAGE MainScreen
+    IF SkyPicture <> 0 THEN _FREEIMAGE SkyPicture
+    SkyPicture = 0
+    ViewNow = Which
+    ViewTop = 0
+    IF ViewNow = ALLVIEW THEN ViewZoom = StageH / CanvasHeight ELSE ViewZoom = .8
+    MainScreen = _NEWIMAGE(INT(CanvasWidth * ViewZoom), INT(CanvasHeight * ViewZoom + .5), 32)
+    FOR i = 1 TO 6
+        Fonts(i) = ViewFonts(ViewNow, i)
+    NEXT i
+    Zoom = ViewZoom
+    ApplyTheme
+    Zoom = 1
+    _DEST Stage
+END SUB
+
+SUB WholeView (Left AS SINGLE)
+    UseView ALLVIEW, Left
+    ViewTop = 0
+END SUB
+
+SUB NearView (Left AS SINGLE)
+    'The lower nine rows
+    UseView CLOSEVIEW, Left
+    ViewTop = StageH - CanvasHeight * ViewZoom
+END SUB
+
+SUB HighView (Left AS SINGLE)
+    'The upper part of the canvas
+    UseView CLOSEVIEW, Left
+    ViewTop = 0
+END SUB
+
+SUB DrawGame (Parts AS LONG)
+    'UpdateScreen of the game, in parts, and then put on the stage
+    DIM Playing AS LONG
+
+    Zoom = ViewZoom
+    Playing = False
+    IF InGame OR State = COUNTDOWN OR State = ENDSCREEN THEN Playing = True
+    IF Parts AND LSKY THEN
+        DrawSky
+    ELSE
+        _DEST MainScreen
+        LINE (0, 0)-(_WIDTH(MainScreen), _HEIGHT(MainScreen)), &HFF232034~&, BF
+    END IF
+    IF Playing <> 0 AND (Parts AND LPANEL) <> 0 THEN
+        ShowPicture PanelPicture, BoardLeft - 6, BoardTop
+        IF InDanger THEN DrawDanger
+    END IF
+    IF Parts AND LBLOCKS THEN DrawBlocks
+    IF Playing <> 0 AND (Parts AND LSTRIP) <> 0 THEN
+        _PUTIMAGE (0, 0)-(_WIDTH(MainScreen) - 1, Px&(BoardTop) - 1), SkyPicture, MainScreen, (0, 0)-(_WIDTH(MainScreen) - 1, Px&(BoardTop) - 1)
+    END IF
+    IF Playing <> 0 AND (Parts AND LINFO) <> 0 THEN DrawInfo
+    IF Parts AND LEFFECTS THEN DrawEffects
+    IF Parts AND LCOVERS THEN
+        SELECT CASE State
+            CASE INMENU: DrawMenu
+            CASE COUNTDOWN: DrawCountdown
+            CASE MERGING, CLEARING: IF Modes(GameMode).AvoidMerges THEN DrawScolding
+            CASE ENDSCREEN: DrawEndScreen
+        END SELECT
+    END IF
+    Zoom = 1
+    _DEST Stage
+    IF ViewTop < 0 THEN
+        _PUTIMAGE (ViewLeft, 0)-(ViewLeft + _WIDTH(MainScreen) - 1, StageH - 1), MainScreen, Stage, (0, _HEIGHT(MainScreen) - StageH)-(_WIDTH(MainScreen) - 1, _HEIGHT(MainScreen) - 1)
+    ELSE
+        _PUTIMAGE (ViewLeft, 0)-(ViewLeft + _WIDTH(MainScreen) - 1, StageH - 1), MainScreen, Stage, (0, 0)-(_WIDTH(MainScreen) - 1, StageH - 1)
+    END IF
+END SUB
+
+FUNCTION AtX! (CanvasX AS SINGLE)
+    'Where a point of the canvas is on the stage
+    AtX! = ViewLeft + CanvasX * ViewZoom
+END FUNCTION
+
+FUNCTION AtY! (CanvasY AS SINGLE)
+    AtY! = ViewTop + CanvasY * ViewZoom
+END FUNCTION
+
+SUB FrameCell (Row AS LONG, Column AS LONG, Tint AS _UNSIGNED LONG)
+    'Around a cell of the board, in the game's view
+    Frame AtX!(BoardLeft + ColumnX&(Column)), AtY!(BoardTop + RowY&(Row)), (BlockWidth + 1) * ViewZoom, (BlockHeight + 1) * ViewZoom, Tint
+END SUB
+
+'Playing ----------------------------------------------------------------------------
+
+SUB EmptyGame
+    'A game with an empty board and no falling block
+    ForgetPointer
+    ForgetEffects
+    PendingKey = ""
+    GameMode = NORMALMODE
+    ResetGame
+    InGame = True
+    InDanger = False
+    BlocksLanded = 0
+    ShownScore = 0
+    Night = 0
+    FallPart = 0
+    FallSpeed = 5
+    PilotTurn = -1
+    SetState FALLING
+END SUB
+
+SUB FillRow (Row AS LONG, Shades AS STRING)
+    'From four digits. 0 is an empty cell.
+    DIM Column AS LONG
+
+    FOR Column = 1 TO Columns
+        Board(Row, Column).Shade = VAL(MID$(Shades, Column, 1))
+        Board(Row, Column).State = False
+        IF Board(Row, Column).Shade > 0 THEN Board(Row, Column).State = True
+    NEXT Column
+END SUB
+
+SUB FallFrom (Shade AS LONG, Column AS LONG, Top AS LONG, Speed AS SINGLE)
+    'A block already on its way
+    CurrentShade = Shade
+    CurrentColumn = Column
+    Y = Top
+    CurrentRow = RowAt&(Y)
+    IF CurrentRow = 0 THEN CurrentRow = 1
+    AlignedWithRow = False
+    BlockPut = False
+    MergeChain = 0
+    LineChain = 0
+    FallSpeed = Speed
+    FallPart = 0
+    ShownX = BoardLeft + ColumnX&(Column)
+    SetState FALLING
+END SUB
+
+FUNCTION PlayTurn& (Slowness AS LONG, Rest AS LONG)
+    'Plays the turn of the block set by FallFrom with the game's own ticks, one for every
+    'Slowness frames. When it is over, waits for Rest frames and returns True: time to set
+    'up another one.
+    PlayTurn& = False
+    IF State = SPAWNING OR State = ENDSCREEN THEN
+        BlockPut = True
+        TurnWait = TurnWait + 1
+        IF TurnWait > Rest THEN
+            TurnWait = 0
+            TurnCount = TurnCount + 1
+            PlayTurn& = True
+        END IF
+        EXIT FUNCTION
+    END IF
+    IF T MOD Slowness = 0 THEN Tick
+END FUNCTION
+
+SUB PlayGame (Mode AS LONG)
+    'The real game, played by the computer until someone presses A, D or S
+    IF T = 0 THEN BeginGame Mode
+    IF State = ENDSCREEN THEN
+        TurnWait = TurnWait + 1
+        IF TurnWait > 260 THEN BeginGame Mode
+    END IF
+    ReadPlayer
+    IF UserPlaying = 0 THEN Pilot
+    Advance
+END SUB
+
+SUB BeginGame (Mode AS LONG)
+    EmptyGame
+    InGame = False 'until the countdown is over
+    StartGame Mode
+    TurnWait = 0
+END SUB
+
+SUB ReadPlayer
+    'A, D and S do what the arrows do in the game, since those change the step here
+    DIM Wanted AS STRING
+
+    IF UserPlaying > 0 THEN UserPlaying = UserPlaying - 1
+    SELECT CASE KeyCode
+        CASE 65, 97: Wanted = ArrowKey$("K")
+        CASE 68, 100: Wanted = ArrowKey$("M")
+        CASE 83, 115: Wanted = ArrowKey$("P")
+    END SELECT
+    IF Wanted = "" THEN EXIT SUB
+    UserPlaying = 600
+    IF Wanted = ArrowKey$("P") AND State <> FALLING THEN EXIT SUB
+    IF State = FALLING AND FallSpeed = BlockHeight THEN EXIT SUB
+    PendingKey = Wanted
+END SUB
+
+SUB Pilot
+    IF State <> FALLING OR BlockPut <> 0 OR FallSpeed = BlockHeight THEN EXIT SUB
+    IF PilotTurn <> BlocksLanded THEN
+        PilotTurn = BlocksLanded
+        PilotColumn = BestColumn&
+        PilotWait = 14
+    END IF
+    PilotWait = PilotWait - 1
+    IF PilotWait > 0 OR PendingKey <> "" THEN EXIT SUB
+    PilotWait = 9
+    IF PilotColumn < CurrentColumn THEN
+        PendingKey = ArrowKey$("K")
+    ELSEIF PilotColumn > CurrentColumn THEN
+        PendingKey = ArrowKey$("M")
+    ELSEIF Y > 100 THEN
+        PendingKey = ArrowKey$("P")
+    END IF
+END SUB
+
+FUNCTION BestColumn&
+    'Imagines the block in each column, and likes merges, rows and low piles
+    DIM Column AS LONG, Other AS LONG, Height AS LONG, Shade AS LONG, Value AS SINGLE, Best AS SINGLE, Same AS LONG
+
+    Best = -9999
+    FOR Column = 1 TO Columns
+        Height = PileHeight&(Column)
+        Shade = CurrentShade
+        Value = 0
+        DO WHILE Height > 0 AND Shade < DARKEST
+            IF Board(Height, Column).Shade <> Shade THEN EXIT DO
+            Shade = Shade + 1
+            Height = Height - 1
+            Value = Value + 14
+        LOOP
+        Value = Value - Height * 4
+        IF Height > 0 THEN
+            IF Board(Height, Column).Shade = Shade + 1 THEN Value = Value + 5
+            IF Board(Height, Column).Shade < Shade THEN Value = Value - 8
+        END IF
+        Same = 0
+        IF Height < Rows THEN
+            FOR Other = 1 TO Columns
+                IF Other <> Column AND Board(Height + 1, Other).Shade = Shade THEN Same = Same + 1
+            NEXT Other
+        END IF
+        Value = Value + Same
+        IF Same = Columns - 1 THEN Value = Value + 40
+        IF Height >= Rows - 1 THEN Value = Value - 200
+        IF Value > Best THEN
+            Best = Value
+            BestColumn& = Column
+        END IF
+    NEXT Column
+END FUNCTION
+
+FUNCTION PileHeight& (Column AS LONG)
+    DIM Row AS LONG
+
+    PileHeight& = 0
+    FOR Row = 1 TO Rows
+        IF Board(Row, Column).State THEN PileHeight& = Row
+    NEXT Row
+END FUNCTION
+
+'In place of settings.bm: nothing is read from or written to shades.dat -----------------
+
+SUB SaveSettings
+END SUB
+
+FUNCTION Highscore& (Mode AS LONG)
+    Highscore& = 0
+    IF Mode = NORMALMODE THEN Highscore& = Settings.HighscoreNORMAL
+END FUNCTION
+
+SUB KeepHighscore (Mode AS LONG, NewScore AS LONG)
+    IF Mode = NORMALMODE AND NewScore > Settings.HighscoreNORMAL THEN Settings.HighscoreNORMAL = NewScore
+END SUB
+
+SUB ClearHighscores
+    Settings.HighscoreNORMAL = 0
+END SUB
+
+FUNCTION BestOf& (FirstMode AS LONG, LastMode AS LONG)
+    BestOf& = 0
+    IF FirstMode <= NORMALMODE AND LastMode >= NORMALMODE THEN BestOf& = Settings.HighscoreNORMAL
+END FUNCTION
+
+SUB ReadThemes
+    DIM i AS LONG, j AS LONG, R AS LONG, G AS LONG, B AS LONG
+
+    RESTORE Dusk 'and the others come after it
+    FOR i = 1 TO Themes
+        FOR j = 1 TO ThemeColors
+            READ R, G, B
+            AllThemes(i, j) = _RGB32(R, G, B)
+        NEXT j
+    NEXT i
+END SUB

@@ -1,0 +1,1313 @@
+'What moves on the stage in part 2.
+
+SUB ShowCanvas
+    'The same drawing at any size, on Scratch
+    STATIC Size AS SINGLE
+    DIM i AS LONG, j AS LONG, Wide AS SINGLE, High AS SINGLE, Shades AS STRING
+
+    WholeView -400
+    IF T = 0 THEN Size = .4
+    IF SliderTouched(1) = 0 THEN Size = .34 + .16 * SIN(T / 80)
+    Wide = CanvasWidth * Size
+    High = CanvasHeight * Size
+    _DEST Scratch
+    LINE (0, 0)-(400, StageH), cBack, BF
+    Zoom = Size
+    FOR i = 0 TO 129
+        FillBox 0, i * 8, CanvasWidth, 8, Mix~&(Theme(SKYHIGH), Theme(SKYLOW), i / 129)
+    NEXT i
+    Disc 430, 640, 72, Theme(SUNCOLOR)
+    PaintCity 200, 13, 190, _RGB32(40, 26, 62), .3
+    RoundBox BoardLeft - 6, BoardTop, 616, 806, 14, _RGBA32(10, 10, 44, 104)
+    FOR i = 1 TO 3
+        Shades = MID$("543532102000", i * 4 - 3, 4)
+        FOR j = 1 TO 4
+            IF VAL(MID$(Shades, j, 1)) > 0 THEN
+                RoundBox BoardLeft + ColumnX&(j) + 2, BoardTop + RowY&(i) + 2, BlockWidth - 3, BlockHeight - 3, 10, Theme(VAL(MID$(Shades, j, 1)))
+                DrawWindows BoardLeft + ColumnX&(j), BoardTop + RowY&(i), BlockHeight + 1, VAL(MID$(Shades, j, 1))
+            END IF
+        NEXT j
+    NEXT i
+    Zoom = 1
+    _DEST Stage
+    _PUTIMAGE (40, 0), Scratch, Stage, (0, 0)-(INT(Wide), INT(High))
+    Arrow 40, High + 10, 40 + Wide, High + 10, cDim
+    Txt 40 + Wide + 12, High / 2 - 20, "1040 units", cDim
+    Txt 40 + Wide + 12, High / 2 + 4, TRIM$(INT(High)) + " pixels", cText
+
+    Txt 510, 60, "The width of a block", cDim
+    Heading 510, 88, "INT(150 * " + Num$(Size, 2) + " + .5) = " + TRIM$(INT(150 * Size + .5)), cYellow
+    Txt 510, 150, "The height of the board's top", cDim
+    Heading 510, 178, "INT(200 * " + Num$(Size, 2) + " + .5) = " + TRIM$(INT(200 * Size + .5)), cYellow
+
+    'Drawn small and enlarged, and drawn large
+    _DEST Scratch
+    LINE (0, 0)-(60, 30), cBack, BF
+    _DEST Scratch
+    Zoom = .25
+    RoundBox 2, 2, BlockWidth - 3, BlockHeight - 3, 10, Theme(3)
+    DrawWindows 0, 0, BlockHeight + 1, 3
+    Zoom = 1
+    _DEST Stage
+    FOR i = 0 TO 37
+        FOR j = 0 TO 16
+            _SOURCE Scratch
+            LINE (510 + i * 4, 300 + j * 4)-(513 + i * 4, 303 + j * 4), POINT(i, j), BF
+        NEXT j
+    NEXT i
+    _SOURCE 0
+    BlockAt 690, 300, 1, 3
+    TxtC 585, 382, "enlarged", cPink
+    TxtC 765, 382, "drawn at its size", cGreen
+    Size = Slider!(1, 524, 460, 290, "Zoom = " + Num$(Size, 2), .15, .51, Size)
+END SUB
+
+SUB ShowTheme (Phase AS LONG)
+    '1: the five themes, 2: Mix~&
+    STATIC Amount AS SINGLE, Pair AS LONG
+    DIM i AS LONG, j AS LONG, Top AS SINGLE, Over AS LONG, Wanted AS LONG, Names AS STRING
+    DIM Color1 AS _UNSIGNED LONG, Color2 AS _UNSIGNED LONG, Result AS _UNSIGNED LONG
+
+    IF Phase = 1 THEN
+        WholeView 24
+        IF T = 0 THEN
+            FillRow 1, "5545"
+            FillRow 2, "4354"
+            FillRow 3, "3231"
+            FillRow 4, "2120"
+            FillRow 5, "0010"
+            FallFrom 2, 1, 260, 0
+        END IF
+        Wanted = Settings.ColorMode
+        IF SliderTouched(10) = 0 AND T MOD 200 = 199 THEN Wanted = (Wanted + 1) MOD Themes
+        Txt 408, 28, "blocks", cDim
+        Txt 608, 28, "sunset", cDim
+        Txt 688, 28, "night", cDim
+        Txt 768, 28, "sun", cDim
+        FOR i = 1 TO Themes
+            Top = 52 + (i - 1) * 92
+            Over = False
+            IF PointX > 390 AND PointX < 844 AND PointY > Top AND PointY < Top + 84 THEN Over = True
+            IF i = Settings.ColorMode + 1 THEN
+                RoundBox 390, Top, 454, 84, 14, &HFF3E2A26~&
+            ELSEIF Over THEN
+                RoundBox 390, Top, 454, 84, 14, cLine
+            END IF
+            IF Over <> 0 AND Clicked <> 0 THEN
+                Wanted = i - 1
+                SliderTouched(10) = True 'no more changes by itself
+            END IF
+            Names = RTRIM$(MID$("Dusk   Aurora Ember  Ocean  Blossom", i * 7 - 6, 7))
+            Txt 408, Top + 10, Names, cText
+            FOR j = 1 TO ThemeColors
+                RoundBox 408 + (j - 1) * 40, Top + 34, 36, 40, 7, AllThemes(i, j)
+            NEXT j
+        NEXT i
+        IF Wanted <> Settings.ColorMode THEN
+            Settings.ColorMode = Wanted
+            Zoom = ViewZoom
+            ApplyTheme
+            Zoom = 1
+        END IF
+        Settings.ColorMode = Wanted
+        BlocksLanded = INT(60 - 60 * COS(T / 160))
+        DrawGame LSKY + LPANEL + LBLOCKS
+        Hint = "Click a theme"
+        EXIT SUB
+    END IF
+
+    WholeView -400
+    IF T = 0 THEN Pair = 1
+    IF SliderTouched(1) = 0 THEN Amount = .5 - .5 * COS(T / 70)
+    IF SliderTouched(1) = 0 AND T MOD 440 = 439 THEN Pair = Pair MOD 4 + 1
+    Color1 = Theme(Pair)
+    Color2 = Theme(Pair + 1)
+    IF Pair = 4 THEN
+        Color1 = Theme(SKYLOW)
+        Color2 = Theme(NIGHTLOW)
+    END IF
+    Result = Mix~&(Color1, Color2, Amount)
+    RoundBox 50, 40, 170, 120, 20, Color1
+    RoundBox 640, 40, 170, 120, 20, Color2
+    RoundBox 320, 30, 220, 140, 24, Result
+    TxtC 135, 176, "Color1", cText
+    TxtC 725, 176, "Color2", cText
+    TxtC 430, 184, "Mix~&", cYellow
+    MixBar 230, "red", _RED32(Color1), _RED32(Color2), _RED32(Result), _RGB32(240, 90, 90)
+    MixBar 290, "green", _GREEN32(Color1), _GREEN32(Color2), _GREEN32(Result), _RGB32(100, 210, 110)
+    MixBar 350, "blue", _BLUE32(Color1), _BLUE32(Color2), _BLUE32(Result), _RGB32(100, 150, 250)
+    FOR i = 0 TO 20
+        FillBox 50 + i * 36.2, 416, 37, 34, Mix~&(Color1, Color2, i / 20)
+    NEXT i
+    Arrow 50 + Amount * 760, 476, 50 + Amount * 760, 452, cYellow
+    Amount = Slider!(1, 270, 490, 320, "Amount = " + Num$(Amount, 2), 0, 1, Amount)
+END SUB
+
+SUB MixBar (Top AS SINGLE, Label AS STRING, From AS LONG, Final AS LONG, Now AS LONG, Tint AS _UNSIGNED LONG)
+    'From, where it is and where it would end, on a scale from 0 to 255
+    Txt 50, Top, Label, Tint
+    RoundBox 140, Top + 2, 516, 10, 5, cLine
+    Thick 143 + From * 2, Top + 7, 143 + Final * 2, Top + 7, 4, Tint
+    Disc 143 + From * 2, Top + 7, 5, cText
+    Disc 143 + Final * 2, Top + 7, 5, cText
+    Disc 143 + Now * 2, Top + 7, 9, cYellow
+    Txt 676, Top, TRIM$(From) + " to " + TRIM$(Final) + ": " + TRIM$(Now), cText
+END SUB
+
+SUB ShowRound (Phase AS LONG)
+    'RoundBox by hand, with pixels as big as squares
+    CONST Big = 14
+    STATIC Size AS SINGLE
+    DIM R AS LONG, i AS LONG, Drawn AS LONG, Up AS SINGLE, Exact AS SINGLE, Inset AS LONG, n AS LONG
+
+    WholeView -400
+    IF T = 0 THEN Size = 10
+    R = INT(Size + .5)
+
+    IF Phase = 1 THEN
+        Drawn = INT((T MOD 640) / 26)
+        IF SliderTouched(1) THEN Drawn = 99
+        PixelBox 40, 30, 30, 26, R, Drawn, True, 14
+        i = Drawn
+        IF i > R - 1 THEN i = R - 1
+        IF SliderTouched(1) THEN i = INT(T / 40) MOD R
+        Up = R - i - .5
+        Exact = R - SQR(R * R - Up * Up)
+        Inset = INT(Exact) + 1
+        'the circle of the corner, over the pixels
+        FOR n = 0 TO 30
+            Disc 40 + (R - R * COS(n * .05236)) * Big, 30 + (R - R * SIN(n * .05236)) * Big, 2, cYellow
+        NEXT n
+        Thick 40, 30 + (i + .5) * Big, 40 + Exact * Big, 30 + (i + .5) * Big, 4, cPink
+        Thick 40 + R * Big, 30 + R * Big, 40 + R * Big, 30 + (i + .5) * Big, 3, cBlue
+        Thick 40 + R * Big, 30 + R * Big, 40 + Exact * Big, 30 + (i + .5) * Big, 3, cYellow
+        Txt 500, 40, "Line " + TRIM$(i) + " of the corner", cText
+        Txt 500, 84, "R = " + TRIM$(R), cYellow
+        Txt 500, 114, "Up = " + TRIM$(R) + " - " + TRIM$(i) + " - .5 = " + Num$(Up, 1), cBlue
+        Txt 500, 144, "Exact = " + TRIM$(R) + " - SQR(" + TRIM$(R * R) + " - " + Num$(Up * Up, 2) + ")", cPink
+        Txt 500, 170, "           = " + Num$(Exact, 2), cPink
+        Txt 500, 214, "Inset = " + TRIM$(Inset) + ": the line starts there,", cText
+        Txt 500, 238, "at all four corners", cText
+        IF Drawn >= R THEN Txt 500, 290, "And one box for the rest", cGreen
+        Size = Slider!(1, 514, 440, 290, "Radius = " + TRIM$(R), 2, 13, Size)
+    ELSE
+        HeadingC 214, 24, "All or nothing", cPink
+        HeadingC 646, 24, "Part of a pixel", cGreen
+        PixelBox 46, 56, 24, 20, R, 99, False, 14
+        PixelBox 478, 56, 24, 20, R, 99, True, 14
+        'and the size they really have
+        PixelBox 196, 356, 36, 30, R, 99, False, 1
+        PixelBox 628, 356, 36, 30, R, 99, True, 1
+        PixelBox 246, 356, 36, 30, R, 99, False, 1
+        PixelBox 678, 356, 36, 30, R, 99, True, 1
+        Txt 50, 364, "Real size:", cDim
+        Txt 482, 364, "Real size:", cDim
+        i = INT(T / 60) MOD R
+        Up = R - i - .5
+        Exact = R - SQR(R * R - Up * Up)
+        Inset = INT(Exact) + 1
+        Frame 478 + (Inset - 1) * Big, 56 + i * Big, Big, Big, cYellow
+        TxtC 430, 414, "Exact = " + Num$(Exact, 2) + "     Inset = " + TRIM$(Inset) + "     covered: " + TRIM$(INT((Inset - Exact) * 100 + .5)) + "%", cYellow
+        Size = Slider!(1, 270, 462, 320, "Radius = " + TRIM$(R), 3, 10, Size)
+    END IF
+END SUB
+
+SUB PixelBox (Left AS SINGLE, Top AS SINGLE, Wide AS LONG, High AS LONG, R AS LONG, Drawn AS LONG, Smooth AS LONG, Big AS LONG)
+    'The first lines of a round box, in pixels of any size
+    DIM i AS LONG, Up AS SINGLE, Exact AS SINGLE, Inset AS LONG, Tint AS _UNSIGNED LONG, Edge AS _UNSIGNED LONG
+
+    IF Big > 1 THEN
+        LINE (Left, Top)-(Left + Wide * Big - 1, Top + High * Big - 1), &HFF232034~&, BF
+        FOR i = 0 TO Wide
+            LINE (Left + i * Big, Top)-(Left + i * Big, Top + High * Big), cBack
+        NEXT i
+        FOR i = 0 TO High
+            LINE (Left, Top + i * Big)-(Left + Wide * Big, Top + i * Big), cBack
+        NEXT i
+    END IF
+    Tint = Theme(2)
+    FOR i = 0 TO R - 1
+        IF i > Drawn THEN EXIT FOR
+        Up = R - i - .5
+        Exact = R - SQR(R * R - Up * Up)
+        Inset = INT(Exact) + 1
+        Edge = Fade~&(Tint, 255 * (Inset - Exact))
+        IF Smooth = 0 THEN
+            IF Inset - Exact >= .5 THEN Edge = Tint ELSE Edge = Fade~&(Tint, 0)
+        END IF
+        PixelLine Left, Top, Inset - 1, i, 1, 1, Big, Edge
+        PixelLine Left, Top, Wide - Inset, i, 1, 1, Big, Edge
+        PixelLine Left, Top, Inset - 1, High - 1 - i, 1, 1, Big, Edge
+        PixelLine Left, Top, Wide - Inset, High - 1 - i, 1, 1, Big, Edge
+        PixelLine Left, Top, Inset, i, Wide - Inset * 2, 1, Big, Tint
+        PixelLine Left, Top, Inset, High - 1 - i, Wide - Inset * 2, 1, Big, Tint
+    NEXT i
+    IF Drawn >= R THEN PixelLine Left, Top, 0, R, Wide, High - R * 2, Big, Tint
+END SUB
+
+SUB PixelLine (Left AS SINGLE, Top AS SINGLE, PixelX AS LONG, PixelY AS LONG, Wide AS LONG, High AS LONG, Big AS LONG, Tint AS _UNSIGNED LONG)
+    'A gap of 1 between lines, when they are big enough
+    DIM Gap AS LONG
+
+    IF Wide < 1 OR High < 1 THEN EXIT SUB
+    IF Big > 1 THEN Gap = 1
+    LINE (Left + PixelX * Big + Gap, Top + PixelY * Big + Gap)-(Left + (PixelX + Wide) * Big - 1, Top + (PixelY + High) * Big - 1), Tint, BF
+END SUB
+
+SUB ShowBlock (Phase AS LONG)
+    '1: a block, part by part, 2: copies of a picture
+    CONST Large = 2.9
+    STATIC Stamped AS LONG
+    DIM i AS LONG, n AS LONG, Shade AS LONG, WindowX AS SINGLE, WindowY AS SINGLE, Fly AS SINGLE
+    DIM Row AS LONG, Column AS LONG, FromX AS SINGLE, FromY AS SINGLE, Shades AS STRING
+
+    WholeView -400
+    IF Phase = 1 THEN
+        Shade = INT(T / 420) MOD 5 + 1
+        IF T < 420 THEN Shade = 3
+        n = T MOD 420
+        Zoom = Large
+        WindowY = 60 / Large
+        FromX = 212 / Large
+        IF n > 10 THEN RoundBox FromX + 2, WindowY + 2, BlockWidth - 3, BlockHeight - 3, 10, Theme(Shade)
+        IF n > 60 THEN RoundBox FromX + 10, WindowY + 5, BlockWidth - 19, 3, 1.5, _RGBA32(255, 255, 255, 80)
+        IF n > 100 THEN RoundBox FromX + 10, WindowY + 57, BlockWidth - 19, 3, 1.5, _RGBA32(0, 0, 0, 40)
+        WindowY = WindowY + (BlockHeight + 1 - 22) / 2
+        FOR i = 1 TO 5
+            WindowX = FromX + 20.5 + (i - 1) * 24
+            IF n > 140 + i * 8 AND (i > Shade OR n < 210 + i * 20) THEN RoundBox WindowX, WindowY, 14, 22, 3, _RGBA32(20, 10, 40, 46)
+            IF i <= Shade AND n >= 210 + i * 20 THEN
+                IF Shade <= 2 THEN
+                    RoundBox WindowX - 2, WindowY - 2, 18, 26, 5, _RGBA32(120, 50, 40, 120)
+                ELSE
+                    RoundBox WindowX - 3, WindowY - 3, 20, 28, 6, _RGBA32(255, 236, 170, 60)
+                END IF
+                RoundBox WindowX, WindowY, 14, 22, 3, _RGB32(255, 246, 206)
+            END IF
+        NEXT i
+        Zoom = 1
+        PartName 270, "RoundBox", "the wall", n > 10
+        PartName 298, "white, see-through", "light from above", n > 60
+        PartName 326, "black, see-through", "and shadow below", n > 100
+        PartName 354, "5 windows", "all of them dark", n > 148
+        PartName 382, TRIM$(Shade) + " of them lit", "one for each shade", n > 230
+        FOR i = 1 TO 5
+            BlockAt 40 + (i - 1) * 160, 450, .95, i
+        NEXT i
+        IF n < 60 THEN
+            SetMarks "-"
+        ELSEIF n < 100 THEN
+            SetMarks "Top + 5"
+        ELSEIF n < 140 THEN
+            SetMarks "BoxHeight - 8"
+        ELSEIF n < 210 THEN
+            SetMarks "_RGBA32(20, 10, 40, 46)"
+        ELSE
+            SetMarks "WindowX - 2" + CHR$(10) + "WindowX - 3" + CHR$(10) + "_RGB32(255, 246, 206)"
+        END IF
+        EXIT SUB
+    END IF
+
+    'Phase 2: the pictures at the left, the board at the right
+    n = T MOD 900
+    Txt 40, 30, "BlockPicture(1 TO 5)", cYellow
+    Txt 40, 54, "drawn once", cDim
+    FOR i = 1 TO 5
+        TxtR 54, 90 + (i - 1) * 84, TRIM$(i), cDim
+        BlockAt 66, 78 + (i - 1) * 84, 1, i
+    NEXT i
+    Txt 430, 30, "stamped with _PUTIMAGE", cYellow
+    RoundBox 424, 54, 412, 404, 12, &HFF232034~&
+    Stamped = INT(n / 20)
+    FOR i = 0 TO 27
+        Row = INT(i / 4)
+        Column = i MOD 4
+        Shades = MID$("5545445334323223121201200010", i + 1, 1)
+        Shade = VAL(Shades)
+        IF Shade > 0 AND i <= Stamped THEN
+            Fly = 1
+            IF i = Stamped THEN Fly = Ease!(n MOD 20, 0, 19)
+            FromX = 66 + (430 + Column * 100 - 66) * Fly
+            FromY = 78 + (Shade - 1) * 84
+            FromY = FromY + (410 - Row * 56 - FromY) * Fly
+            BlockAt FromX, FromY, 1 - .34 * Fly, Shade
+        END IF
+    NEXT i
+    n = Stamped + 1
+    IF n > 28 THEN n = 28
+    Txt 430, 476, TRIM$(n) + " copies, no shapes", cGreen
+    Txt 430, 502, "One by one it would be up to " + TRIM$(n * 13) + " shapes", cPink
+END SUB
+
+SUB PartName (Top AS SINGLE, Text AS STRING, What AS STRING, Lit AS LONG)
+    IF Lit = 0 THEN EXIT SUB
+    TxtR 420, Top, Text, cYellow
+    Txt 440, Top, What, cText
+END SUB
+
+SUB SkyParts (Dark AS SINGLE, Strips AS LONG, Stars AS LONG, HasSun AS LONG, Buildings AS LONG, HasClouds AS LONG)
+    'PaintSky of the game, taken apart, on Scratch. Stars: 1 with Scatter!, 2 with RND.
+    DIM i AS LONG, High AS _UNSIGNED LONG, Low AS _UNSIGNED LONG, White AS _UNSIGNED LONG, Part AS SINGLE
+    DIM MoonY AS SINGLE, StripH AS SINGLE
+
+    _DEST Scratch
+    Zoom = StageH / CanvasHeight
+    White = _RGB32(255, 255, 255)
+    High = Mix~&(Theme(SKYHIGH), Theme(NIGHTHIGH), Dark)
+    Low = Mix~&(Theme(SKYLOW), Theme(NIGHTLOW), Dark)
+    StripH = CanvasHeight / Strips
+    FOR i = 0 TO Strips - 1
+        Part = i / (Strips - 1)
+        FillBox 0, i * StripH, CanvasWidth, StripH + 1, Mix~&(High, Low, Part * Part * .5 + Part * .5)
+    NEXT i
+    IF Stars > 0 THEN
+        FOR i = 1 TO 90
+            IF Stars = 1 THEN
+                Part = Scatter!(i * 3 + 2)
+                FillBox Scatter!(i * 3) * CanvasWidth, Scatter!(i * 3 + 1) * 720, 1.5 + Part * 2, 1.5 + Part * 2, Fade~&(White, (Dark * 1.4 - Part * .5) * 210)
+            ELSE
+                Part = RND
+                FillBox RND * CanvasWidth, RND * 720, 1.5 + Part * 2, 1.5 + Part * 2, Fade~&(White, (Dark * 1.4 - Part * .5) * 210)
+            END IF
+        NEXT i
+    END IF
+    IF HasSun THEN
+        FOR i = 5 TO 1 STEP -1
+            Disc 430, 640 + Dark * 460, 70 + i * 26, Fade~&(Theme(SUNCOLOR), 20)
+        NEXT i
+        Disc 430, 640 + Dark * 460, 72, Theme(SUNCOLOR)
+        IF Dark > .45 THEN
+            MoonY = 520 - (Dark - .45) * 400
+            Disc 170, MoonY, 66, Fade~&(White, 14)
+            Disc 170, MoonY, 50, Fade~&(White, 20)
+            Disc 170, MoonY, 36, Fade~&(_RGB32(250, 246, 226), (Dark - .45) * 700)
+        END IF
+    END IF
+    IF HasClouds THEN
+        RoundBox 60, 420, 210, 16, 8, Fade~&(White, 60 - Dark * 48)
+        RoundBox 120, 440, 250, 16, 8, Fade~&(White, 46 - Dark * 38)
+        RoundBox 380, 540, 230, 14, 7, Fade~&(White, 56 - Dark * 46)
+        RoundBox 330, 558, 170, 14, 7, Fade~&(White, 40 - Dark * 34)
+        RoundBox 20, 640, 180, 14, 7, Fade~&(White, 46 - Dark * 38)
+    END IF
+    IF Buildings > 0 THEN
+        CityParts 100, 17, 330, Mix~&(Low, _RGB32(24, 16, 60), .45), Dark, Buildings
+        CityParts 200, 13, 190, Mix~&(Low, _RGB32(12, 10, 38), .82), Dark, Buildings - 17
+    END IF
+    Zoom = 1
+    _DEST Stage
+END SUB
+
+SUB CityParts (Seed AS LONG, Buildings AS LONG, Tallest AS SINGLE, ThisColor AS _UNSIGNED LONG, Dark AS SINGLE, HowMany AS LONG)
+    'PaintCity of the game, up to a number of buildings
+    DIM i AS LONG, Row AS LONG, Column AS LONG, n AS LONG
+    DIM Left AS SINGLE, Wide AS SINGLE, High AS SINGLE
+
+    Wide = CanvasWidth / Buildings
+    FOR i = 0 TO Buildings - 1
+        IF i >= HowMany THEN EXIT FOR
+        High = Tallest * (.35 + .65 * Scatter!(Seed + i))
+        Left = i * Wide
+        FillBox Left, CanvasHeight - High, Wide + 1, High, ThisColor
+        IF Scatter!(Seed + i + 40) > .6 THEN FillBox Left + Wide / 2 - 1.5, CanvasHeight - High - 26, 3, 26, ThisColor
+        FOR Row = 0 TO INT((High - 24) / 22)
+            FOR Column = 0 TO 1
+                n = n + 1
+                IF Scatter!(Seed * 7 + n) < Dark * .62 + .04 THEN FillBox Left + Wide * (.22 + Column * .36), CanvasHeight - High + 14 + Row * 22, Wide * .2, 9, _RGBA32(255, 226, 150, 170)
+            NEXT Column
+        NEXT Row
+    NEXT i
+END SUB
+
+SUB ShowScratch (Left AS SINGLE)
+    _PUTIMAGE (Left, 0), Scratch, Stage, (0, 0)-(331, StageH - 1)
+END SUB
+
+SUB ShowSky (Phase AS LONG)
+    '1: strips, 2: stars, 3: sun, moon and clouds, 4: the city, 5: as the game goes on
+    STATIC Amount AS SINGLE, Paints AS LONG, LastLevel AS LONG
+    DIM i AS LONG, n AS LONG, Part AS SINGLE, Lit AS LONG, Target AS SINGLE, Top AS SINGLE
+
+    IF Phase = 5 THEN WholeView 24 ELSE WholeView -400
+    SELECT CASE Phase
+        CASE 1
+            IF SliderTouched(1) = 0 THEN Amount = 2 + 11.4 * Ease!(T MOD 700, 60, 520)
+            IF T = 0 THEN Amount = 2
+            n = INT(Amount * Amount * .7 + .5)
+            IF n < 3 THEN n = 3
+            IF n > 130 THEN n = 130
+            SkyParts 0, n, 0, False, 0, False
+            ShowScratch 24
+            'the curve
+            LINE (430, 60)-(430, 360), cDim
+            LINE (430, 360)-(730, 360), cDim
+            Txt 430, 36, "Amount of the lower color", cText
+            TxtC 580, 376, "Part: from the top to the ground", cDim
+            Dashed 430, 360, 730, 60, cDim
+            FOR i = 0 TO n - 1
+                Part = i / (n - 1)
+                Top = 300 * (Part * Part * .5 + Part * .5)
+                IF n < 60 THEN FillBox 430 + Part * 300 - 1, 360 - Top, 3, Top, cLine
+                Disc 430 + Part * 300, 360 - Top, 3, cYellow
+            NEXT i
+            Tiny 590, 160, "a straight line", cDim
+            Amount = Slider!(1, 444, 440, 320, "Strips: " + TRIM$(n), 2, 13.63, Amount)
+
+        CASE 2
+            SkyParts 1, 130, 1, False, 0, False
+            ShowScratch 24
+            IF T MOD 8 = 0 THEN Amount = RND * 30000
+            Part = RND(-Amount) 'the same ones for 8 frames, or it would be too much for the eyes
+            SkyParts 1, 130, 2, False, 0, False
+            ShowScratch 380
+            IF T MOD 8 = 7 THEN RANDOMIZE TIMER
+            HeadingC 190, 400, "Scatter!(n)", cGreen
+            HeadingC 546, 400, "RND", cPink
+            Txt 730, 40, "Scatter!", cDim
+            FOR i = 1 TO 14
+                Txt 730, 40 + i * 28, TRIM$(i) + ":  " + Num$(Scatter!(i), 2), cText
+            NEXT i
+            Txt 730, 470, "always these", cGreen
+
+        CASE 3
+            IF SliderTouched(1) = 0 THEN Amount = .5 - .5 * COS(T / 150)
+            SkyParts Amount, 130, 1, True, 40, True
+            ShowScratch 24
+            Txt 430, 60, "The sun", Theme(SUNCOLOR)
+            Txt 430, 86, "SunY = 640 + " + Num$(Amount, 2) + " * 460 = " + TRIM$(INT(640 + Amount * 460)), cText
+            Txt 430, 140, "The moon", cText
+            IF Amount > .45 THEN
+                Txt 430, 166, "MoonY = 520 - " + Num$(Amount - .45, 2) + " * 400 = " + TRIM$(INT(520 - (Amount - .45) * 400)), cText
+            ELSE
+                Txt 430, 166, "not yet: Dark is below 0.45", cDim
+            END IF
+            Txt 430, 220, "The clouds", cText
+            Txt 430, 246, "opacity " + TRIM$(INT(60 - Amount * 48)) + " of 255", cDim
+            Txt 430, 300, "The sky, at the top and at the bottom", cText
+            RoundBox 430, 326, 120, 50, 10, Mix~&(Theme(SKYHIGH), Theme(NIGHTHIGH), Amount)
+            RoundBox 562, 326, 120, 50, 10, Mix~&(Theme(SKYLOW), Theme(NIGHTLOW), Amount)
+            Amount = Slider!(1, 444, 440, 320, "Dark = " + Num$(Amount, 2), 0, 1, Amount)
+
+        CASE 4
+            n = INT(T / 9)
+            IF n > 40 THEN n = 40
+            IF SliderTouched(1) = 0 THEN Amount = .5 - .5 * COS(Limit!(T - 420, 0, 999999) / 130)
+            IF SliderTouched(1) THEN n = 40
+            SkyParts Amount, 130, 1, True, n, True
+            ShowScratch 24
+            Txt 430, 36, "A window is lit when its number is lower", cText
+            Txt 430, 60, "than " + Num$(Amount, 2) + " * .62 + .04 = " + Num$(Amount * .62 + .04, 2), cYellow
+            FOR i = 0 TO 41
+                Part = Scatter!(1400 + i + 1)
+                Lit = False
+                IF Part < Amount * .62 + .04 THEN Lit = True
+                Top = 96 + INT(i / 7) * 52
+                IF Lit THEN
+                    RoundBox 430 + (i MOD 7) * 56, Top, 48, 42, 6, _RGB32(255, 226, 150)
+                    Tiny 454 + (i MOD 7) * 56, Top + 16, Num$(Part, 2), &HFF341C54~&
+                ELSE
+                    RoundBox 430 + (i MOD 7) * 56, Top, 48, 42, 6, &HFF232034~&
+                    Tiny 454 + (i MOD 7) * 56, Top + 16, Num$(Part, 2), cDim
+                END IF
+            NEXT i
+            Amount = Slider!(1, 444, 440, 320, "Dark = " + Num$(Amount, 2), 0, 1, Amount)
+
+        CASE 5
+            IF T = 0 THEN
+                FillRow 1, "5545"
+                FillRow 2, "4353"
+                FillRow 3, "2130"
+                Paints = 0
+                LastLevel = SkyLevel
+                Amount = 0
+            END IF
+            IF SliderTouched(1) = 0 THEN
+                Amount = INT((T MOD 1300) / 9)
+                IF Amount > 120 THEN Amount = 120
+            END IF
+            BlocksLanded = INT(Amount)
+            Target = BlocksLanded / NightBlocks
+            BlockPut = True
+            DrawGame LSKY + LPANEL + LBLOCKS
+            IF SkyLevel <> LastLevel THEN Paints = Paints + 1
+            LastLevel = SkyLevel
+            Txt 430, 60, "Target = " + TRIM$(BlocksLanded) + " / 120", cText
+            RoundBox 430, 84, 380, 20, 10, cLine
+            RoundBox 430, 84, 380 * Target, 20, 10, cBlue
+            Txt 430, 130, "Night = " + Num$(Night, 2), cText
+            RoundBox 430, 154, 380, 20, 10, cLine
+            RoundBox 430, 154, 380 * Night, 20, 10, cOrange
+            Txt 430, 184, "3% closer in each picture", cDim
+            Txt 430, 240, "SkyLevel = " + TRIM$(SkyLevel) + " of 64", cText
+            FOR i = 0 TO 64
+                IF i <= SkyLevel THEN FillBox 430 + i * 5.85, 264, 4, 20, cYellow ELSE FillBox 430 + i * 5.85, 264, 4, 20, cLine
+            NEXT i
+            Txt 430, 320, "Pictures shown: " + TRIM$(T + 1), cDim
+            Txt 430, 346, "Skies painted: " + TRIM$(Paints), cGreen
+            Amount = Slider!(1, 444, 440, 340, "BlocksLanded = " + TRIM$(INT(Amount)), 0, 120, Amount)
+    END SELECT
+END SUB
+
+SUB ShowLayers
+    'One layer after another, while a block comes out
+    DIM n AS LONG, i AS LONG, Parts AS LONG, Caption AS STRING, What AS STRING, Tint AS _UNSIGNED LONG
+
+    WholeView 40
+    IF T = 0 THEN
+        FillRow 1, "5545"
+        FillRow 2, "4354"
+        FillRow 3, "3230"
+        FillRow 4, "0120"
+        Score = 268
+        ShownScore = 268
+        Night = .3
+    END IF
+    BlocksLanded = 40
+    CurrentShade = 2
+    CurrentColumn = 3
+    CurrentRow = Rows
+    BlockPut = False
+    FallSpeed = 1
+    BarFrames = 99
+    ShownX = BoardLeft + ColumnX&(3)
+    Y = -64 + (T MOD 90) * .9
+    SetState FALLING
+    n = INT(T / 90) MOD 9 + 1
+    IF n > 6 THEN n = 6
+    IF OnStage <> 0 AND PointX > 420 AND PointY > 40 AND PointY < 460 THEN n = INT((PointY - 40) / 70) + 1
+    FOR i = 1 TO n
+        Parts = Parts + 2 ^ (i - 1)
+    NEXT i
+    IF n = 6 AND T MOD 40 = 0 THEN AddSparks BlockMiddle!(2), BoardTop + RowY&(4) + 64, 150, 16, 200, _RGB32(255, 236, 170)
+    DrawGame Parts
+    RESTORE LayerNames
+    FOR i = 1 TO 6
+        READ Caption, What
+        Tint = cLine
+        IF i < n THEN Tint = &HFF7A4630~&
+        IF i = n THEN Tint = &HFFC2602E~&
+        RoundBox 430, 40 + (i - 1) * 70, 400, 58, 12, Tint
+        Txt 448, 52 + (i - 1) * 70, Caption, cWhite
+        Txt 448, 74 + (i - 1) * 70, What, &HFFCFCBE4~&
+    NEXT i
+    SELECT CASE n
+        CASE 1: SetMarks "DrawSky"
+        CASE 2: SetMarks "PanelPicture"
+        CASE 3: SetMarks "DrawBlocks"
+        CASE 4: SetMarks "_PUTIMAGE (0, 0)" + CHR$(10) + "'New blocks come"
+        CASE 5: SetMarks "DrawInfo"
+        CASE 6: SetMarks "DrawEffects"
+    END SELECT
+    IF n = 3 THEN Txt 430, 480, "The block shows above the board: not nice", cPink
+    IF n = 4 THEN Txt 430, 480, "Now it comes from behind the sky", cGreen
+    Hint = "Point at a layer"
+    EXIT SUB
+    LayerNames:
+    DATA "DrawSky","over all that was there"
+    DATA "PanelPicture","a dark, see-through board"
+    DATA "DrawBlocks","the table, and the falling block"
+    DATA "SkyPicture, again","only the part above the board"
+    DATA "DrawInfo","score, next block, level"
+    DATA "DrawEffects","sparks and floating points"
+END SUB
+
+SUB ShowMotion (Phase AS LONG)
+    '1: sliding, 2: landing, 3: beam and trail, 4: merging, 5: clearing, 6: settling, 7: the bar
+    STATIC Shown AS SINGLE, Goal AS LONG, Pull AS SINGLE, Trail(1 TO 40) AS SINGLE, TrailSize AS LONG, Amount AS SINGLE
+    DIM i AS LONG, j AS LONG, n AS LONG, Done AS SINGLE, Height AS SINGLE, Top AS SINGLE, Lit AS LONG, Squash AS SINGLE
+    DIM Shades AS STRING, Ground AS LONG, Left AS SINGLE, Right AS SINGLE
+
+    SELECT CASE Phase
+        CASE 1
+            WholeView -400
+            IF T = 0 THEN
+                Shown = 0
+                Goal = 0
+                Pull = .45
+                TrailSize = 0
+            END IF
+            IF T MOD 170 = 20 THEN
+                SELECT CASE INT(T / 170) MOD 4
+                    CASE 0: Goal = 1
+                    CASE 1: Goal = 3
+                    CASE 2: Goal = 2
+                    CASE 3: Goal = 0
+                END SELECT
+                TrailSize = 0
+            END IF
+            IF T MOD 9 = 0 THEN
+                IF TrailSize < 40 THEN TrailSize = TrailSize + 1
+                Trail(TrailSize) = Shown
+                Shown = Shown + (Goal * 200 - Shown) * Pull
+            END IF
+            FOR i = 0 TO 4
+                LINE (30 + i * 200, 30)-(30 + i * 200, 230), cLine
+            NEXT i
+            FOR i = 1 TO TrailSize
+                RoundBox 32 + Trail(i), 72, 196, 84, 12, _RGBA32(255, 150, 92, 20)
+            NEXT i
+            BlockAt 32 + Shown, 72, 1.3, 2
+            Frame 34 + Goal * 200, 74, 191, 80, cYellow
+            TxtC 130 + Goal * 200, 176, "in the table", cYellow
+            Txt 30, 262, "How much is left, picture by picture", cDim
+            FOR i = TrailSize TO 1 STEP -1
+                Height = ABS(Goal * 200 - Trail(i)) * .28
+                IF i <= 20 THEN RoundBox 30 + (i - 1) * 40, 400 - Height, 30, Height + 3, 4, cOrange
+                IF i <= 20 THEN Tiny 45 + (i - 1) * 40, 410, TRIM$(INT(ABS(Goal * 200 - Trail(i)) + .5)), cText
+            NEXT i
+            Pull = Slider!(1, 270, 462, 320, "A bit = " + TRIM$(INT(Pull * 100 + .5)) + "%", .05, 1, Pull)
+            Hint = "Slow motion"
+
+        CASE 2
+            WholeView -400
+            n = T MOD 220
+            Done = Limit!((n - 60) / 110, 0, 1)
+            Top = 230
+            IF n < 60 THEN Top = 230 - (60 - n) * 7
+            IF n >= 60 AND Done < 1 THEN Squash = 9 * SIN(Done * 3.1416)
+            BlockAt 40, 230 + 65 * 1.9, 1.9, 4
+            Zoom = 1.9
+            RoundBox 40 / 1.9 + 2, (Top + Squash * 1.9) / 1.9 + 2, BlockWidth - 3, BlockHeight - 3 - Squash, 10, Theme(2)
+            DrawWindows 40 / 1.9, Top / 1.9 + Squash, BlockHeight + 1 - Squash, 2
+            Zoom = 1
+            IF Squash > 1 THEN Dashed 30, 233, 350, 233, cYellow
+            'the graph
+            LINE (460, 90)-(460, 330), cDim
+            LINE (460, 330)-(800, 330), cDim
+            Txt 460, 60, "Squash = 9 * SIN(part * 3.1416)", cText
+            TxtR 450, 124, "9", cDim
+            Dashed 460, 130, 800, 130, cLine
+            FOR i = 0 TO 170
+                Disc 460 + i * 2, 330 - 200 * SIN(i / 170 * 3.1416), 1.5, cOrange
+            NEXT i
+            IF n >= 60 THEN Disc 460 + Done * 340, 330 - 200 * SIN(Done * 3.1416), 8, cYellow
+            TxtR 800, 346, "0.14 seconds", cDim
+            Heading 460, 400, "Squash = " + Num$(Squash, 1), cYellow
+            Txt 460, 440, "that much shorter, from the top", cDim
+            Hint = "In slow motion"
+
+        CASE 3
+            NearView 0
+            IF T = 0 OR State = SPAWNING THEN
+                ClearBoard
+                FillRow 1, "5453"
+                FillRow 2, "4305"
+                FillRow 3, "2004"
+                FillRow 4, "0003"
+                FallFrom 1, 1, 250, .5
+                TrailSize = 0
+                Shown = 0
+            END IF
+            Shown = Shown + 1
+            IF Shown = 60 OR Shown = 130 OR Shown = 200 THEN i = MoveSideways&(1)
+            IF Shown = 270 THEN i = MoveSideways&(-1)
+            IF Shown > 340 THEN FallSpeed = BlockHeight
+            IF Shown <= 340 OR INT(Shown) MOD 7 = 0 THEN
+                IF BlockPut = 0 OR INT(Shown) MOD 70 = 0 THEN Tick
+            END IF
+            DrawGame LSKY + LPANEL + LBLOCKS
+            Ground = 1
+            FOR i = 1 TO CurrentRow
+                IF Board(i, CurrentColumn).State <> 0 AND BlockPut = 0 THEN Ground = i + 1
+            NEXT i
+            Heading 540, 60, "Ground = " + TRIM$(Ground), cYellow
+            FOR i = 6 TO 1 STEP -1
+                Top = 100 + (6 - i) * 40
+                CellAt 540, Top, 80, 38, Board(i, CurrentColumn).Shade
+                IF Board(i, CurrentColumn).State <> 0 THEN Txt 640, Top + 13, "Ground = " + TRIM$(i) + " + 1", cText
+                IF i = Ground THEN Txt 640, Top + 13, "it lands here", cGreen
+            NEXT i
+            TxtC 580, 346, "column " + TRIM$(CurrentColumn), cDim
+            IF Shown > 340 THEN Txt 540, 410, "Dropped! (slow motion)", cYellow ELSE Txt 540, 410, "Falling", cDim
+
+        CASE 4, 5
+            WholeView -400
+            IF T = 0 THEN Amount = 0
+            IF SliderTouched(1) = 0 THEN Amount = Limit!(((T MOD 260) - 30) / 190, 0, 1)
+            Done = Amount
+            LINE (520, 60)-(520, 330), cDim
+            LINE (520, 330)-(810, 330), cDim
+            IF Phase = 4 THEN
+                n = INT(T / 260) MOD 4 + 1
+                IF SliderTouched(1) THEN n = 2
+                Height = (BlockHeight + 1) * (2 - Done * Done * (3 - 2 * Done))
+                Lit = n
+                IF Done > .5 THEN Lit = Lit + 1
+                Zoom = 2.4
+                Left = 50 / 2.4
+                Top = 400 / 2.4
+                RoundBox Left + 2, Top - Height + 2, BlockWidth - 3, Height - 4, 10, Mix~&(Theme(n), Theme(n + 1), Done)
+                DrawWindows Left, Top - Height, Height, Lit
+                Zoom = 1
+                Dashed 30, 400 - 130 * 2.4, 430, 400 - 130 * 2.4, cDim
+                Dashed 30, 400 - 65 * 2.4, 430, 400 - 65 * 2.4, cDim
+                Tiny 460, 400 - 130 * 2.4 - 6, "two", cDim
+                Tiny 460, 400 - 65 * 2.4 - 6, "one", cDim
+                Txt 520, 36, "Height", cText
+                FOR i = 0 TO 145
+                    Squash = i / 145
+                    Disc 520 + i * 2, 330 - 130 * (2 - Squash * Squash * (3 - 2 * Squash)), 1.5, cOrange
+                NEXT i
+                Dashed 520, 70, 810, 200, cDim
+                Disc 520 + Done * 290, 330 - Height * 2, 8, cYellow
+                Txt 520, 360, "Height = " + TRIM$(INT(Height)) + "     windows: " + TRIM$(Lit), cYellow
+            ELSE
+                Height = BlockHeight + 1
+                IF Done > .4 THEN Height = Height * (1 - (Done - .4) / .6)
+                FOR i = 0 TO 3
+                    Zoom = .75
+                    Left = (16 + i * 114) / .75
+                    Top = 200 / .75
+                    'three shapes that fold together are enough here
+                    IF Height > 3 THEN RoundBox Left + 2, Top + (65 - Height) / 2 + 1, BlockWidth - 3, Height - 2, 10, Theme(4)
+                    IF Height > 26 THEN DrawWindows Left, Top + (65 - Height) / 2, Height, 4
+                NEXT i
+                RoundBox 16 / .75, Top + (65 - Height) / 2, 608, Height, 8, _RGBA32(255, 240, 190, INT(235 * SIN(Done * 3.1416)))
+                Zoom = 1
+                BlockAt 16, 249, .75, 3
+                BlockAt 130, 249, .75, 5
+                BlockAt 244, 249, .75, 5
+                BlockAt 358, 249, .75, 2
+                Txt 520, 36, "Light", cYellow
+                Txt 600, 36, "Height", cOrange
+                FOR i = 0 TO 145
+                    Squash = i / 145
+                    Disc 520 + i * 2, 330 - 240 * SIN(Squash * 3.1416), 1.5, cYellow
+                    Top = 1
+                    IF Squash > .4 THEN Top = 1 - (Squash - .4) / .6
+                    Disc 520 + i * 2, 330 - 240 * Top, 1.5, cOrange
+                NEXT i
+                Disc 520 + Done * 290, 330 - 240 * SIN(Done * 3.1416), 8, cYellow
+                Disc 520 + Done * 290, 330 - 240 * Height / 65, 8, cOrange
+                Txt 520, 360, "Height = " + TRIM$(INT(Height)) + "     light: " + TRIM$(INT(235 * SIN(Done * 3.1416))), cText
+            END IF
+            Amount = Slider!(1, 274, 462, 320, "Done = " + Num$(Done, 2), 0, 1, Amount)
+
+        CASE 6
+            WholeView -400
+            n = T MOD 300
+            Done = Limit!((n - 90) / 120, 0, 1)
+            Squash = (1 - Done) * (1 - Done)
+            IF n < 90 THEN Squash = 1
+            HeadingC 214, 30, "In the table", cDim
+            HeadingC 646, 30, "On the screen", cText
+            FOR i = 0 TO 1
+                RoundBox 14 + i * 432, 60, 400, 390, 12, &HFF232034~&
+                FOR j = 0 TO 3
+                    BlockAt 20 + i * 432 + j * 97, 402, .64, VAL(MID$("5453", j + 1, 1))
+                NEXT j
+            NEXT i
+            FOR i = 0 TO 2
+                Shades = MID$("434232010100", i * 4 + 1, 4)
+                FOR j = 0 TO 3
+                    IF VAL(MID$(Shades, j + 1, 1)) > 0 THEN
+                        Top = 358 - i * 44
+                        IF n < 60 THEN Top = Top - 44
+                        BlockAt 20 + j * 97, Top, .64, VAL(MID$(Shades, j + 1, 1))
+                        BlockAt 452 + j * 97, 358 - i * 44 - 44 * Squash, .64, VAL(MID$(Shades, j + 1, 1))
+                    END IF
+                NEXT j
+            NEXT i
+            IF n < 60 THEN
+                FOR i = 0 TO 1
+                    RoundBox 20 + i * 432, 358, 388, 42, 6, _RGBA32(255, 240, 190, INT(200 * (1 - n / 60)))
+                NEXT i
+                TxtC 430, 480, "The row is gone", cDim
+            ELSEIF n < 90 THEN
+                TxtC 214, 480, "RemoveLine: already done", cGreen
+                TxtC 646, 480, "one row too high", cYellow
+            ELSE
+                TxtC 214, 480, "nothing to do", cDim
+                TxtC 646, 480, "too high by " + Num$(65 * Squash, 0) + " units", cYellow
+            END IF
+            Hint = "Slow motion"
+
+        CASE 7
+            HighView 0
+            IF T = 0 THEN
+                NextShade = 2
+                CurrentColumn = 3
+                Goal = 0
+            END IF
+            n = T MOD 260
+            IF n = 0 THEN
+                Goal = Goal + 1
+                CurrentShade = NextShade
+                NextShade = Goal MOD 3 + 1
+                CurrentColumn = (Goal * 3) MOD 4 + 1
+                Y = -48
+                CurrentRow = Rows
+                BlockPut = False
+                FallSpeed = 2
+                SetState SPAWNING
+            END IF
+            IF n <= 120 THEN
+                State = SPAWNING
+                StateTicks = INT(n / 8)
+                BarFrames = 0
+            ELSE
+                State = FALLING
+                Y = -48 + (n - 120) * 1.6
+                BarFrames = n - 120
+            END IF
+            DrawGame LSKY + LPANEL + LBLOCKS + LSTRIP + LINFO
+            Txt 540, 60, "StateTicks = " + TRIM$(StateTicks) + " of 15", cYellow
+            Txt 540, 100, "CurrentColumn = " + TRIM$(CurrentColumn), cText
+            Left = ColumnX&(CurrentColumn) * StateTicks / SpawnTicks
+            Right = 604 - (604 - ColumnX&(CurrentColumn) - 151) * StateTicks / SpawnTicks
+            IF State = SPAWNING THEN
+                Txt 540, 140, "Left = " + TRIM$(INT(Left)), cBlue
+                Txt 540, 166, "Right = " + TRIM$(INT(Right)), cPink
+                Arrow AtX!(BoardLeft + Left), AtY!(BoardTop) + 50, AtX!(BoardLeft + Left), AtY!(BoardTop), cBlue
+                Arrow AtX!(BoardLeft + Right), AtY!(BoardTop) + 50, AtX!(BoardLeft + Right), AtY!(BoardTop), cPink
+            ELSE
+                Txt 540, 140, "The block comes out", cGreen
+                Txt 540, 166, "and the bar has the next color", cDim
+            END IF
+            Hint = "Slow motion"
+    END SELECT
+END SUB
+
+SUB ShowSparks (Phase AS LONG)
+    '1: the flight of a few, 2: the 90 places, 3: points
+    DIM i AS LONG, Passed AS SINGLE, Size AS SINGLE, Alive AS LONG, Left AS SINGLE, Top AS SINGLE, Start AS LONG
+
+    IF Phase = 3 THEN
+        NearView 0
+        IF T = 0 THEN
+            Start = True
+        ELSEIF PlayTurn&(1, 45) THEN
+            Start = True
+        END IF
+        IF Start THEN
+            ClearBoard
+            FillRow 1, "5454"
+            FillRow 2, "4340"
+            FillRow 3, "0230"
+            IF TurnCount MOD 3 = 1 THEN FillRow 1, "5525": FillRow 2, "4040": FillRow 3, "0030"
+            FallFrom 2, 2, 330, 6
+            IF TurnCount MOD 3 = 2 THEN
+                FillRow 1, "3233"
+                FillRow 2, "0000"
+                FillRow 3, "0000"
+            END IF
+        END IF
+        DrawGame LSKY + LPANEL + LBLOCKS + LEFFECTS
+        Size = 0
+        FOR i = 1 TO MaxPopups
+            IF Popups(i).Life > Size THEN Size = Popups(i).Life
+        NEXT i
+        Txt 540, 60, "Opacity of the last one", cText
+        LINE (540, 100)-(540, 300), cDim
+        LINE (540, 300)-(830, 300), cDim
+        Dashed 540, 140, 830, 140, cDim
+        Txt 548, 118, "255", cDim
+        FOR i = 0 TO 140
+            Passed = 1 - i / 140
+            Disc 540 + i * 2, 300 - Limit!(Passed * 400, 0, 255) * .627, 1.5, cOrange
+        NEXT i
+        IF Size > 0 THEN
+            Disc 540 + (1 - Size) * 280, 300 - Limit!(Size * 400, 0, 255) * .627, 8, cYellow
+            Txt 540, 350, "Life = " + Num$(Size, 2), cYellow
+        ELSE
+            Txt 540, 350, "Life = 0", cDim
+        END IF
+        TxtR 830, 316, "one second", cDim
+        EXIT SUB
+    END IF
+
+    WholeView -400
+    IF Phase = 1 THEN
+        IF T = 0 THEN ForgetEffects
+        IF T MOD 170 = 20 THEN
+            AddSparks 430, 380, 120, 14, 330, _RGB32(255, 236, 170)
+        END IF
+        Passed = 1 / 200
+        LINE (0, 420)-(StageW, 420), cLine
+        BlockAt 355, 380, 1, 3
+        BlockAt 355, 445, 1, 4
+    ELSE
+        IF T = 0 THEN ForgetEffects
+        IF T MOD 330 = 20 THEN AddSparks 240, 400, 150, 8, 90, Theme(2)
+        IF T MOD 330 = 110 THEN AddSparks 240, 400, 150, 20, 230, _RGB32(255, 236, 170)
+        IF T MOD 330 = 200 THEN AddSparks 240, 400, 400, 60, 380, _RGB32(255, 160, 180)
+        Passed = 1 / 90
+        FOR i = 0 TO 3
+            BlockAt 36 + i * 102, 400, .67, 4
+        NEXT i
+    END IF
+
+    FOR i = 1 TO MaxSparks
+        IF Phase = 2 THEN
+            Left = 480 + ((i - 1) MOD 10) * 36
+            Top = 40 + INT((i - 1) / 10) * 36
+            RoundBox Left, Top, 32, 32, 5, &HFF232034~&
+        END IF
+        IF Sparks(i).Life > 0 THEN
+            Alive = Alive + 1
+            Sparks(i).X = Sparks(i).X + Sparks(i).SpeedX * Passed
+            Sparks(i).Y = Sparks(i).Y + Sparks(i).SpeedY * Passed
+            Sparks(i).SpeedY = Sparks(i).SpeedY + 420 * Passed
+            Sparks(i).Life = Sparks(i).Life - Passed * 1.5
+            Size = 3 + Sparks(i).Life * 5
+            IF Phase = 1 THEN
+                Size = Size * 2
+                Arrow Sparks(i).X, Sparks(i).Y, Sparks(i).X + Sparks(i).SpeedX * .22, Sparks(i).Y + Sparks(i).SpeedY * .22, Fade~&(cBlue, Sparks(i).Life * 255)
+            ELSEIF Sparks(i).Life > 0 THEN
+                RoundBox Left, Top, 32, 32, 5, Fade~&(Sparks(i).Tint, 40 + Sparks(i).Life * 215)
+            END IF
+            FillBox Sparks(i).X - Size / 2, Sparks(i).Y - Size / 2, Size, Size, Fade~&(Sparks(i).Tint, Sparks(i).Life * 255)
+        END IF
+        IF Phase = 2 THEN Tiny Left + 16, Top + 11, TRIM$(i), &HFF8A84A8~&
+        IF Phase = 2 AND i = NextSpark THEN Frame Left, Top, 32, 32, cYellow
+    NEXT i
+    IF Phase = 1 THEN
+        Txt 30, 40, "Each arrow: SpeedX and SpeedY", cBlue
+        Txt 30, 66, "SpeedY = SpeedY + 420 * Passed", cText
+        Hint = "Slow motion"
+    ELSE
+        Txt 480, 390, "NextSpark = " + TRIM$(NextSpark), cYellow
+        Txt 480, 416, "Alive: " + TRIM$(Alive), cText
+        SELECT CASE T MOD 330
+            CASE 20 TO 109: Txt 480, 456, "A landing: 8 sparks", cDim
+            CASE 110 TO 199: Txt 480, 456, "A second merge: 8 + 6 * 2 = 20", cDim
+            CASE IS >= 200: Txt 480, 456, "A row: 60", cDim
+        END SELECT
+    END IF
+END SUB
+
+SUB ShowInfo (Phase AS LONG)
+    '1: the score, 2: menus, 3: danger, 4: the end screen
+    STATIC Trail(1 TO 40) AS SINGLE, TrailSize AS LONG, OldChoice AS LONG
+    DIM i AS LONG, n AS LONG, Top AS SINGLE, Item AS LONG, Pulse AS SINGLE, Prize AS LONG
+
+    SELECT CASE Phase
+        CASE 1
+            HighView 0
+            IF T = 0 THEN
+                FillRow 1, "5545"
+                Score = 120
+                ShownScore = 120
+                TrailSize = 0
+                NextShade = 2
+                Settings.HighscoreNORMAL = 400
+            END IF
+            BarFrames = 99
+            BlockPut = True
+            IF T MOD 190 = 60 THEN
+                Prize = 40
+                IF INT(T / 190) MOD 3 = 1 THEN Prize = 4
+                IF INT(T / 190) MOD 3 = 2 THEN Prize = 200
+                IF Score > 900 THEN
+                    Score = 0
+                    ShownScore = 0
+                END IF
+                Score = Score + Prize
+                AddPopup "+" + TRIM$(Prize), 320, 420, cYellow
+                TrailSize = 0
+            END IF
+            'In slow motion: DrawInfo moves it a bit in each picture, so it is put back in some
+            Pulse = ShownScore
+            DrawGame LSKY + LPANEL + LSTRIP + LINFO + LEFFECTS
+            IF T MOD 5 <> 0 THEN
+                ShownScore = Pulse
+            ELSEIF TrailSize < 14 AND T MOD 190 >= 60 THEN
+                TrailSize = TrailSize + 1
+                Trail(TrailSize) = Pulse
+            END IF
+            Txt 536, 40, "Score = " + TRIM$(Score), cYellow
+            Txt 536, 66, "ShownScore, in each picture:", cText
+            FOR i = 1 TO TrailSize
+                Txt 536, 70 + i * 26, Num$(Trail(i), 2), cText
+                RoundBox 620, 70 + i * 26, 4 + ABS(Score - Trail(i)), 14, 4, cOrange
+            NEXT i
+            Settings.HighscoreNORMAL = 0
+            Hint = "Slow motion"
+
+        CASE 2
+            WholeView 24
+            Zoom = ViewZoom
+            IF T = 0 THEN
+                InGame = False
+                NearlyMenu MAINMENU
+                OldChoice = 0
+            END IF
+            IF OnStage <> 0 AND PointX < 380 THEN
+                Item = MenuItemAt&(PointX - ViewLeft, PointY)
+                IF Item > 0 THEN MenuChoice = Item
+                IF Item > 0 AND Clicked <> 0 THEN
+                    SELECT CASE CurrentMenu
+                        CASE MAINMENU
+                            IF Item = 1 THEN NearlyMenu SKILLMENU
+                            IF Item = 3 THEN NearlyMenu SETTINGSMENU
+                        CASE SKILLMENU: IF Item = 4 THEN NearlyMenu MAINMENU
+                        CASE SETTINGSMENU
+                            IF Item = 5 THEN
+                                NearlyMenu MAINMENU
+                            ELSEIF Item = 3 THEN
+                                Settings.ColorMode = (Settings.ColorMode + 1) MOD Themes
+                                ApplyTheme
+                                FillMenu
+                            ELSEIF Item = 1 THEN
+                                Zoom = 1
+                                ToggleSound
+                                Zoom = ViewZoom
+                                FillMenu
+                            END IF
+                    END SELECT
+                END IF
+            ELSEIF T MOD 50 = 49 THEN
+                DO
+                    MenuChoice = MenuChoice MOD MenuSize + 1
+                LOOP WHILE MenuAvailable(MenuChoice) = 0
+                IF MenuChoice = 1 THEN NearlyMenu CurrentMenu MOD 3 + 1
+            END IF
+            MoveDemo
+            DrawGame LALL
+            Txt 400, 40, "MenuTitle = " + CHR$(34) + MenuTitle + CHR$(34), cText
+            Txt 400, 66, "MenuSize = " + TRIM$(MenuSize), cText
+            Txt 400, 106, "MenuText", cDim
+            Txt 610, 106, "MenuItemY&", cDim
+            Txt 734, 106, "Available", cDim
+            FOR i = 1 TO MenuSize
+                Top = 130 + (i - 1) * 44
+                IF i = MenuChoice THEN RoundBox 392, Top, 452, 38, 10, &HFFC2602E~& ELSE RoundBox 392, Top, 452, 38, 10, &HFF232034~&
+                Txt 406, Top + 13, TRIM$(i) + "  " + MenuText(i), cText
+                Txt 660, Top + 13, TRIM$(MenuItemY&(i)), cText
+                IF MenuAvailable(i) THEN Txt 768, Top + 13, "yes", cGreen ELSE Txt 768, Top + 13, "no", cPink
+            NEXT i
+            Txt 400, 380, "MenuChoice = " + TRIM$(MenuChoice), cYellow
+            Txt 400, 406, "MenuInfo: " + MenuInfo(MenuChoice), cText
+            Hint = "Point at the menu and click"
+
+        CASE 3
+            WholeView 40
+            IF T = 0 THEN
+                FillRow 1, "5454"
+                FillRow 2, "4543"
+                FillRow 3, "3451"
+                FOR i = 4 TO 11
+                    FillRow i, "0" + TRIM$((i * 3) MOD 4 + 1) + "00"
+                NEXT i
+                InDanger = True
+                DangerStart = Seconds#
+                BlocksLanded = 50
+                Night = .4
+                BarFrames = 99
+            END IF
+            BlockPut = True
+            DrawGame LALL
+            Pulse = DangerPulse!
+            Txt 430, 36, "DangerPulse! = " + Num$(Pulse, 2), cYellow
+            LINE (430, 70)-(430, 230), cDim
+            LINE (430, 230)-(830, 230), cDim
+            FOR i = 0 TO 199
+                Disc 430 + i * 2, 230 - 150 * (.5 + .5 * SIN((Elapsed#(DangerStart) - (199 - i) / 60) * 7)), 1.5, cOrange
+            NEXT i
+            Disc 828, 230 - 150 * Pulse, 8, cYellow
+            Txt 430, 262, "The 24 strips, one by one", cDim
+            FOR i = 0 TO 23
+                n = INT((24 - i) * (3 + 4 * Pulse))
+                FillBox 430 + i * 16.6, 286, 15, 60, _RGBA32(255, 60, 70, n)
+                FillBox 430 + i * 16.6, 446 - n * .55, 15, n * .55 + 1, cPink
+            NEXT i
+            Txt 430, 460, "how opaque they are", cDim
+
+        CASE 4
+            WholeView 40
+            IF T = 0 THEN
+                FillRow 1, "5454"
+                FillRow 2, "4543"
+                FillRow 3, "3451"
+                FOR i = 4 TO 12
+                    FillRow i, "0" + TRIM$((i * 3) MOD 4 + 1) + "00"
+                NEXT i
+                Score = 1912
+                ShownScore = 1912
+                Level = 5
+                TotalMerges = 212
+                TotalLines = 23
+                BlocksLanded = 110
+                Night = .9
+                NewBest = True
+            END IF
+            BlockPut = True
+            InGame = False
+            n = INT((T MOD 420) / 8)
+            IF n > EndScreenSteps + 1 THEN n = EndScreenSteps + 1
+            State = ENDSCREEN
+            StateTicks = n
+            DrawGame LALL
+            Pulse = 0
+            IF n <= EndScreenSteps THEN Pulse = 1 - n / EndScreenSteps
+            Txt 430, 36, "Away = " + Num$(Pulse, 2), cOrange
+            Txt 560, 36, "Away * Away = " + Num$(Pulse * Pulse, 2), cYellow
+            LINE (430, 70)-(430, 330), cDim
+            LINE (430, 330)-(820, 330), cDim
+            FOR i = 0 TO EndScreenSteps
+                Top = 1 - i / EndScreenSteps
+                RoundBox 436 + i * 28, 330 - 250 * Top, 10, 250 * Top + 2, 3, cLine
+                IF i <= n THEN RoundBox 448 + i * 28, 330 - 250 * Top * Top, 10, 250 * Top * Top + 2, 3, cYellow
+            NEXT i
+            TxtR 820, 346, "13 ticks", cDim
+            Txt 430, 400, "Top = 270 + 800 * " + Num$(Pulse * Pulse, 2) + " = " + TRIM$(INT(270 + 800 * Pulse * Pulse)), cText
+            Hint = "Slow motion"
+    END SELECT
+END SUB
+
+SUB NearlyMenu (WhichMenu AS LONG)
+    'OpenMenu of the game, without its sounds or the mouse
+    CurrentMenu = WhichMenu
+    FillMenu
+    MenuChoice = 1
+    SetState INMENU
+END SUB
+
+SUB ShowSound (Phase AS LONG)
+    '1: the effects, 2: the songs
+    STATIC Played AS LONG, PlayedT AS LONG, Song AS LONG, Volume AS SINGLE
+    DIM i AS LONG, n AS LONG, Label AS STRING, Handle AS LONG, Left AS SINGLE, Top AS SINGLE
+
+    WholeView -400
+    IF T = 0 THEN 'what the step is about has to be heard
+        TxtC 430, 260, "Loading the sounds...", cDim
+        Played = 0
+        Song = 0
+        EXIT SUB
+    END IF
+    IF T = 1 THEN NeedSounds
+    Settings.SoundOn = True
+
+    IF Phase = 1 THEN
+        Txt 40, 30, "A merge, by the shade of the blocks", cDim
+        FOR i = 1 TO 4
+            Left = 40 + (i - 1) * 200
+            Top = 176 - i * 28
+            IF StageButton&(Left, Top + 26, 180, 60, "", Played = i) THEN
+                n = i
+                PlaySound MergeSound(i)
+            END IF
+            BlockAt Left + 15, Top + 34, .62, i
+            TxtC Left + 145, Top + 50, TRIM$(i) + " + " + TRIM$(i), cWhite
+        NEXT i
+        IF StageButton&(40, 268, 780, 40, "A chain of four", Played = 5) THEN n = 5
+        Txt 40, 336, "The others", cDim
+        RESTORE SoundNames
+        FOR i = 6 TO 15
+            READ Label
+            Handle = 0
+            SELECT CASE i
+                CASE 6: Handle = DropSound(1)
+                CASE 7: Handle = DropSound(2)
+                CASE 8: Handle = DropSound(3)
+                CASE 9: Handle = AppearSound
+                CASE 10: Handle = LineSound
+                CASE 11: Handle = LevelSound
+                CASE 12: Handle = Alarm
+                CASE 13: Handle = MistakeSound
+                CASE 14: Handle = GameOverSound
+                CASE 15: Handle = ChooseSound
+            END SELECT
+            IF StageButton&(40 + ((i - 6) MOD 5) * 158, 362 + INT((i - 6) / 5) * 62, 148, 50, Label, Played = i) THEN
+                n = i
+                PlaySound Handle
+            END IF
+        NEXT i
+        IF n > 0 THEN
+            Played = n
+            PlayedT = 0
+        END IF
+        IF Played > 0 THEN
+            PlayedT = PlayedT + 1
+            'One merge takes about 33 ticks in the game
+            IF Played = 5 AND (PlayedT - 1) MOD 33 = 0 AND PlayedT < 130 THEN PlaySound MergeSound(INT((PlayedT - 1) / 33) + 1)
+            IF PlayedT > 30 AND Played <> 5 OR PlayedT > 140 THEN Played = 0
+        END IF
+        Hint = "Click to listen"
+        EXIT SUB
+    END IF
+
+    IF T = 1 THEN Volume = GAMEVOLUME
+    Settings.MusicOn = True
+    RESTORE SongNames
+    FOR i = 1 TO 4
+        READ Label
+        Top = 40 + (i - 1) * 88
+        IF StageButton&(60, Top, 740, 74, "", Song = i) THEN n = i
+        Heading 90, Top + 18, Label, cText
+        SELECT CASE i
+            CASE ZENSONG: Txt 90, Top + 48, "Zen, Fill and the menu", &HFFCFCBE4~&
+            CASE NORMALSONG: Txt 90, Top + 48, "Normal", &HFFCFCBE4~&
+            CASE FLASHSONG: Txt 90, Top + 48, "Flash", &HFFCFCBE4~&
+            CASE DANGERSONG: Txt 90, Top + 48, "Danger, in any mode", &HFFCFCBE4~&
+        END SELECT
+        IF Song = i THEN
+            FOR Handle = 0 TO 11
+                Left = 14 + 22 * ABS(SIN(T / 9 + Handle * 1.7) * COS(T / 23 + Handle))
+                RoundBox 560 + Handle * 18, Top + 37 - Left / 2, 10, Left, 4, cYellow
+            NEXT Handle
+        END IF
+    NEXT i
+    IF n > 0 THEN
+        StopSongs
+        IF n = Song THEN
+            Song = 0
+        ELSE
+            Song = n
+            IF n = DANGERSONG THEN Volume = DANGERVOLUME ELSE Volume = GAMEVOLUME
+            PlaySong Song, Volume
+        END IF
+    END IF
+    Left = Slider!(1, 270, 450, 320, "Volume = " + Num$(Volume, 2), 0, .6, Volume)
+    IF Left <> Volume THEN
+        Volume = Left
+        IF Song > 0 THEN _SNDVOL Songs(Song), Volume
+    END IF
+    Hint = "Click a song to start or stop it"
+    EXIT SUB
+    SoundNames:
+    DATA "Landing 1","Landing 2","Landing 3","New block","A row","Level up","Danger","Mistake in Fill","Game over","Menu"
+    SongNames:
+    DATA "Double Drift","Crowd Hammer","Perigrine Grandeur","Monkoto"
+END SUB
+
+SUB ShowPlay
+    'The whole game, with its numbers at hand
+    STATIC Speed AS SINGLE, Rate AS SINGLE, Colors AS SINGLE, Links AS SINGLE, Evening AS SINGLE
+    DIM Wanted AS LONG, Before AS LONG
+
+    WholeView 40
+    IF T = 0 THEN
+        Speed = 5
+        Rate = 60
+        Colors = 1
+        Links = 2
+        Evening = 0
+    END IF
+    PlayGame NORMALMODE
+    Before = BlocksLanded
+    IF SliderTouched(5) THEN BlocksLanded = INT(Evening) 'only for the sky
+    DrawGame LALL
+    BlocksLanded = Before
+
+    Speed = Slider!(1, 450, 40, 360, "Modes(NORMALMODE).Speed = " + TRIM$(INT(Speed + .5)), 1, 20, Speed)
+    Rate = Slider!(2, 450, 120, 360, "Modes(NORMALMODE).MergeRate = " + TRIM$(INT(Rate + .5)), 15, 150, Rate)
+    Links = Slider!(3, 450, 200, 360, "Modes(NORMALMODE).ShadePoints = " + TRIM$(INT(Links + .5)), 0, 20, Links)
+    Colors = Slider!(4, 450, 280, 360, "Settings.ColorMode = " + TRIM$(INT(Colors + .5) - 1), 1, 5, Colors)
+    IF SliderTouched(5) = 0 THEN Evening = Limit!(BlocksLanded, 0, 120)
+    Evening = Slider!(5, 450, 360, 360, "The hour: block " + TRIM$(INT(Evening)) + " of 120", 0, 120, Evening)
+    Modes(NORMALMODE).Speed = INT(Speed + .5)
+    Modes(NORMALMODE).MergeRate = INT(Rate + .5)
+    Modes(NORMALMODE).ShadePoints = INT(Links + .5)
+    IF SliderGrab = 1 AND State = FALLING AND FallSpeed <> BlockHeight THEN FallSpeed = LevelSpeed!
+    Wanted = INT(Colors + .5) - 1
+    IF Wanted <> Settings.ColorMode THEN
+        Settings.ColorMode = Wanted
+        Zoom = ViewZoom
+        ApplyTheme
+        Zoom = 1
+    END IF
+    Txt 450, 450, "A and D move, S drops", cText
+    Txt 450, 476, "M turns the sound on", cDim
+    Hint = "A, D: move   S: drop"
+END SUB

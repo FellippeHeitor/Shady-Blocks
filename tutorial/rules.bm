@@ -1,0 +1,1220 @@
+'What moves on the stage in part 1. T counts the frames since the step started, and Phase
+'is the step within the subject.
+
+SUB DrawVisual (Visual AS LONG, Phase AS LONG)
+    SELECT CASE Visual
+        CASE VGAME: ShowGame Phase
+        CASE VLOOP: ShowLoop
+        CASE VTICKS: ShowTicks
+        CASE VSTATES: ShowStates
+        CASE VTABLE: ShowTable Phase
+        CASE VFALL: ShowFall Phase
+        CASE VMOVE: ShowMove Phase
+        CASE VMERGE: ShowMerge Phase
+        CASE VROWS: ShowRows Phase
+        CASE VPOINTS: ShowPrices Phase
+        CASE VDANGER: ShowDanger Phase
+        CASE VCANVAS: ShowCanvas
+        CASE VTHEME: ShowTheme Phase
+        CASE VROUND: ShowRound Phase
+        CASE VBLOCK: ShowBlock Phase
+        CASE VSKY: ShowSky Phase
+        CASE VLAYERS: ShowLayers
+        CASE VMOTION: ShowMotion Phase
+        CASE VSPARKS: ShowSparks Phase
+        CASE VINFO: ShowInfo Phase
+        CASE VSOUND: ShowSound Phase
+        CASE VPLAY: ShowPlay
+    END SELECT
+END SUB
+
+SUB ShowGame (Phase AS LONG)
+    '1: the game and its rules, 2: the game and its numbers, 3: only the numbers
+    DIM i AS LONG, Top AS SINGLE, Tint AS _UNSIGNED LONG
+
+    IF Phase = 3 THEN WholeView -400 ELSE WholeView 24
+    PlayGame NORMALMODE
+    Hint = "A, D: move   S: drop"
+    IF Phase < 3 THEN DrawGame LALL
+
+    SELECT CASE Phase
+        CASE 1
+            Heading 400, 28, "Two of a shade merge", cText
+            FOR i = 1 TO 4
+                Top = 66 + (i - 1) * 68
+                IF State = MERGING AND CurrentShade = i THEN RoundBox 390, Top - 7, 452, 60, 12, &HFF3E2A26~&
+                BlockAt 400, Top, .7, i
+                TxtC 520, Top + 17, "+", cText
+                BlockAt 536, Top, .7, i
+                Arrow 652, Top + 23, 690, Top + 23, cDim
+                BlockAt 702, Top, .7, i + 1
+            NEXT i
+            Heading 400, 356, "Four in a row disappear", cText
+            IF State = CLEARING THEN RoundBox 390, 387, 452, 60, 12, &HFF3E2A26~&
+            FOR i = 0 TO 3
+                BlockAt 400 + i * 109, 394, .7, 3
+            NEXT i
+            Heading 400, 470, "And the piles can't reach the top", cText
+            Txt 400, 504, "Blocks so far: " + TRIM$(BlocksLanded) + "    Merges: " + TRIM$(TotalMerges) + "    Rows: " + TRIM$(TotalLines), cDim
+        CASE 2
+            DrawTable 450, 44, 86, 35, Rows, True
+            TxtC 622, 18, "Board(row, column).Shade", cYellow
+            Txt 450, 498, "Score = " + TRIM$(Score), cText
+            Txt 600, 498, "NextShade = " + TRIM$(NextShade), cText
+            Txt 450, 520, "CurrentColumn = " + TRIM$(CurrentColumn) + "     Y = " + TRIM$(Y), cText
+        CASE 3
+            DrawTable 260, 24, 100, 40, Rows, True
+            Txt 700, 40, "Score", cDim
+            HugeC 740, 66, TRIM$(Score), cText
+            Txt 700, 150, "NextShade", cDim
+            CellAt 700, 172, 90, 40, NextShade
+            Txt 700, 250, "Level " + TRIM$(Level), cText
+            Tint = cDim
+            IF State = MERGING OR State = CLEARING THEN Tint = cYellow
+            Txt 700, 300, StateName$(State), Tint
+            IF State = ENDSCREEN THEN Tag 460, 250, "A column reached the top", cPink
+    END SELECT
+END SUB
+
+FUNCTION StateName$ (Which AS LONG)
+    SELECT CASE Which
+        CASE INMENU: StateName$ = "INMENU"
+        CASE COUNTDOWN: StateName$ = "COUNTDOWN"
+        CASE SPAWNING: StateName$ = "SPAWNING"
+        CASE FALLING: StateName$ = "FALLING"
+        CASE MERGING: StateName$ = "MERGING"
+        CASE CLEARING: StateName$ = "CLEARING"
+        CASE ENDSCREEN: StateName$ = "ENDSCREEN"
+    END SELECT
+END FUNCTION
+
+SUB ShowLoop
+    'The main loop, first in slow motion and then faster and faster
+    STATIC Part AS LONG, PartFrames AS LONG, Rounds AS LONG
+    DIM i AS LONG, Top AS LONG, Delay AS LONG, Tint AS _UNSIGNED LONG, Parts AS LONG, Caption AS STRING, What AS STRING
+
+    WholeView 480
+    IF T = 0 THEN
+        Part = 0
+        PartFrames = 0
+        Rounds = 0
+        FillRow 1, "5435"
+        FillRow 2, "3204"
+        FillRow 3, "0002"
+        FallFrom 2, 2, 120, 5
+        PilotTurn = -1
+    END IF
+    Delay = 46
+    IF Rounds >= 1 THEN Delay = 18
+    IF Rounds >= 4 THEN Delay = 5
+    IF Rounds >= 9 THEN Delay = 0
+    IF Rounds > 1200 THEN Rounds = 0
+
+    IF Delay = 0 THEN
+        Pilot
+        Tick
+        IF State = ENDSCREEN THEN EmptyGame
+        IF State = FALLING AND BlockPut <> 0 AND CurrentRow = 0 THEN SpawnBlock
+        Rounds = Rounds + 1
+        Part = -1
+    ELSE
+        PartFrames = PartFrames + 1
+        IF PartFrames >= Delay THEN
+            PartFrames = 0
+            Part = (Part + 1) MOD 7
+            IF Part = 0 THEN Rounds = Rounds + 1
+            IF Part = 1 THEN
+                FOR i = 1 TO 6 'a big step, to be seen
+                    IF State = FALLING THEN Tick
+                NEXT i
+            END IF
+        END IF
+    END IF
+
+    RESTORE LoopParts
+    FOR i = 0 TO 6
+        READ Caption, What
+        Top = 34 + i * 66
+        Tint = cLine
+        IF i = Part THEN Tint = &HFFC2602E~&
+        IF Part = -1 THEN Tint = &HFF7A4630~&
+        RoundBox 46, Top, 380, 50, 12, Tint
+        Txt 62, Top + 9, Caption, cWhite
+        Txt 62, Top + 29, What, &HFFCFCBE4~&
+        IF i < 6 THEN Arrow 236, Top + 50, 236, Top + 66, cDim
+    NEXT i
+    'and back to the top
+    Thick 46, 455, 24, 455, 3, cDim
+    Thick 24, 455, 24, 59, 3, cDim
+    Arrow 24, 59, 46, 59, cDim
+
+    'What has been drawn so far
+    SELECT CASE Part
+        CASE 2: Parts = LSKY
+        CASE 3: Parts = LSKY + LPANEL + LBLOCKS
+        CASE 4: Parts = LSKY + LPANEL + LBLOCKS + LSTRIP + LINFO
+        CASE ELSE: Parts = LALL
+    END SELECT
+    DrawGame Parts
+    IF Part >= 2 AND Part <= 5 THEN Tag 646, 510, "being drawn, not on the screen yet", cYellow
+    IF Part = 6 THEN Tag 646, 510, "shown!", cGreen
+    IF Part = -1 THEN
+        Txt 62, 510, "Full speed: 60 rounds per second", cGreen
+        SetMarks ""
+    ELSE
+        Txt 62, 510, "Slow motion.  Rounds: " + TRIM$(Rounds), cDim
+    END IF
+    SELECT CASE Part
+        CASE 0: SetMarks "_LIMIT 60"
+        CASE 1: SetMarks "Advance"
+        CASE 2: SetMarks "DrawSky"
+        CASE 3: SetMarks "DrawBlocks"
+        CASE 4: SetMarks "DrawInfo"
+        CASE 5: SetMarks "DrawEffects"
+        CASE 6: SetMarks "UpdateScreen"
+    END SELECT
+    EXIT SUB
+    LoopParts:
+    DATA "_LIMIT 60","wait until it's time"
+    DATA "Advance","change the numbers: the block goes down"
+    DATA "DrawSky","paint over everything"
+    DATA "DrawBlocks","the panel and the blocks"
+    DATA "DrawInfo","the score and the next block"
+    DATA "DrawEffects","sparks and points"
+    DATA "_DISPLAY","show the finished picture"
+END SUB
+
+SUB ShowTicks
+    'Screens of different speeds: moving once per picture, and by the clock
+    STATIC Clock AS LONG, NaiveY(1 TO 3) AS SINGLE, ClockY(1 TO 3) AS SINGLE
+    DIM i AS LONG, Every AS LONG, Left AS SINGLE, Fall AS SINGLE
+
+    WholeView -400
+    IF T = 0 OR Clock > 330 THEN
+        Clock = 0
+        FOR i = 1 TO 3
+            NaiveY(i) = 0
+            ClockY(i) = 0
+        NEXT i
+    END IF
+    Clock = Clock + 1
+    HeadingC 214, 24, "One step per picture", cPink
+    HeadingC 646, 24, "One step per tick", cGreen
+    FOR i = 1 TO 3
+        Every = 1
+        IF i = 2 THEN Every = 3
+        IF i = 3 THEN Every = 10
+        Fall = Clock * 1.9
+        IF Fall > 370 THEN Fall = 370
+        IF Clock MOD Every = 0 THEN
+            NaiveY(i) = NaiveY(i) + 1.9
+            IF NaiveY(i) > 370 THEN NaiveY(i) = 370
+            ClockY(i) = Fall
+        END IF
+        Left = 22 + (i - 1) * 132
+        RoundBox Left, 58, 120, 420, 10, &HFF232034~&
+        BlockAt Left + 9, 62 + NaiveY(i), .68, i
+        TxtC Left + 60, 490, TRIM$(INT(60 / Every)) + " per second", cText
+        Left = 454 + (i - 1) * 132
+        RoundBox Left, 58, 120, 420, 10, &HFF232034~&
+        BlockAt Left + 9, 62 + ClockY(i), .68, i
+        TxtC Left + 60, 490, TRIM$(INT(60 / Every)) + " per second", cText
+    NEXT i
+    LINE (430, 20)-(430, 510), cLine
+    IF Fall = 370 THEN
+        Tag 214, 270, "not the same game", cPink
+        Tag 646, 270, "all of them on time", cGreen
+    END IF
+    Hint = "How many pictures each screen can draw"
+END SUB
+
+SUB ShowStates
+    'The states as boxes, with the current one lit
+    WholeView 24
+    PlayGame FLASHMODE
+    DrawGame LALL
+    Hint = "A, D: move   S: drop"
+
+    Arrow 700, 74, 700, 104, cDim
+    Arrow 700, 154, 700, 184, cDim
+    Arrow 700, 234, 700, 264, cDim
+    Arrow 700, 314, 700, 344, cDim
+    'merging again
+    Thick 610, 280, 590, 280, 3, cDim
+    Thick 590, 280, 590, 300, 3, cDim
+    Arrow 590, 300, 610, 300, cDim
+    TxtR 580, 284, "again", cDim
+    'the next block
+    Thick 790, 370, 836, 370, 3, cDim
+    Thick 836, 370, 836, 129, 3, cDim
+    Arrow 836, 129, 790, 129, cDim
+    TxtR 826, 246, "next", cDim
+    'the end
+    Arrow 700, 394, 700, 424, cDim
+    Thick 610, 449, 486, 449, 3, cDim
+    Arrow 486, 449, 486, 74, cDim
+    Arrow 576, 49, 610, 49, cDim
+
+    StateBox INMENU, 396, 24
+    StateBox COUNTDOWN, 610, 24
+    StateBox SPAWNING, 610, 104
+    StateBox FALLING, 610, 184
+    StateBox MERGING, 610, 264
+    StateBox CLEARING, 610, 344
+    StateBox ENDSCREEN, 610, 424
+    Txt 396, 500, "StateTicks = " + TRIM$(StateTicks), cText
+    Txt 610, 500, TRIM$(TicksPerSecond&) + " ticks per second", cYellow
+    SELECT CASE State
+        CASE COUNTDOWN: SetMarks "CASE COUNTDOWN: TickCountdown"
+        CASE SPAWNING: SetMarks "CASE SPAWNING"
+        CASE FALLING: SetMarks "CASE FALLING"
+        CASE MERGING: SetMarks "CASE MERGING"
+        CASE CLEARING: SetMarks "CASE CLEARING"
+        CASE ENDSCREEN: SetMarks "CASE ENDSCREEN"
+    END SELECT
+END SUB
+
+SUB StateBox (Which AS LONG, Left AS SINGLE, Top AS SINGLE)
+    IF State = Which THEN RoundBox Left, Top, 180, 50, 14, &HFFC2602E~& ELSE RoundBox Left, Top, 180, 50, 14, cLine
+    TxtC Left + 90, Top + 19, StateName$(Which), cWhite
+END SUB
+
+SUB ShowTable (Phase AS LONG)
+    '1: the cells, 2: from a cell to a place, 3: from a place to a row
+    DIM Row AS LONG, Column AS LONG, n AS LONG, Text AS STRING, CellX AS SINGLE, CellY AS SINGLE
+
+    WholeView 40
+    IF T = 0 THEN
+        FillRow 1, "5545"
+        FillRow 2, "4543"
+        FillRow 3, "2430"
+        FillRow 4, "1310"
+        FillRow 5, "0200"
+        IF Phase = 3 THEN FillRow 4, "1010": FillRow 5, "0000": FillRow 3, "2030"
+    END IF
+
+    IF Phase = 3 THEN
+        IF T = 0 OR Y > 540 THEN
+            FallFrom 3, 2, 20, 2
+        ELSE
+            IF T MOD 2 = 0 THEN Y = Y + 1
+            IF RowAt&(Y) > 0 THEN CurrentRow = RowAt&(Y)
+        END IF
+        DrawGame LSKY + LPANEL + LBLOCKS
+        FOR Row = 1 TO Rows
+            Dashed AtX!(BoardLeft), AtY!(BoardTop + RowY&(Row)), AtX!(BoardLeft + 604), AtY!(BoardTop + RowY&(Row)), &HFF8A84A8~&
+            Tiny 22, AtY!(BoardTop + RowY&(Row)) + 12, TRIM$(Row), cDim
+        NEXT Row
+        Frame AtX!(BoardLeft), AtY!(BoardTop + RowY&(CurrentRow)), 604 * ViewZoom, 65 * ViewZoom, cYellow
+        Arrow AtX!(BoardLeft) - 4, AtY!(BoardTop + Y), AtX!(ColumnX&(2) + BoardLeft), AtY!(BoardTop + Y), cPink
+        HeadingC 620, 60, "Y = " + TRIM$(Y), cPink
+        FOR Row = Rows TO 1 STEP -1
+            n = 110 + (Rows - Row) * 30
+            Text = TRIM$(Y) + " <= " + TRIM$(RowY&(Row)) + " ?"
+            IF Row = CurrentRow THEN RoundBox 430, n - 9, 340, 29, 8, &HFF3E2A26~&
+            TxtR 500, n, "row " + TRIM$(Row), cDim
+            IF Row > CurrentRow THEN
+                Txt 540, n, Text, cDim
+                Txt 700, n, "no", cDim
+            ELSEIF Row = CurrentRow THEN
+                Txt 540, n, Text, cText
+                Txt 700, n, "yes!", cGreen
+            END IF
+        NEXT Row
+        Txt 540, 490, "RowAt&(Y) = " + TRIM$(CurrentRow), cYellow
+        Hint = "Watch the answer change"
+        EXIT SUB
+    END IF
+
+    n = INT(T / 70)
+    IF Phase = 1 THEN
+        n = n MOD 20
+        Row = INT(n / 4) + 1
+        Column = n MOD 4 + 1
+    ELSE
+        Row = (n * 2) MOD 5 + 1
+        Column = (n * 3) MOD 4 + 1
+    END IF
+    IF OnStage <> 0 AND PointX > AtX!(BoardLeft) AND PointX < AtX!(BoardLeft + 604) AND PointY > AtY!(BoardTop) AND PointY < AtY!(1000) THEN
+        Column = INT((PointX - AtX!(BoardLeft)) / (151 * ViewZoom)) + 1
+        Row = 12 - INT((PointY - AtY!(BoardTop + 20)) / (65 * ViewZoom))
+        Column = Limit!(Column, 1, 4)
+        Row = Limit!(Row, 1, 12)
+    END IF
+    DrawGame LSKY + LPANEL + LBLOCKS
+    FrameCell Row, Column, cYellow
+    Hint = "Point at a cell of the picture"
+
+    IF Phase = 1 THEN
+        DrawTable 460, 24, 86, 34, Rows, False
+        Frame 460 + (Column - 1) * 86, 24 + (Rows - Row) * 34, 86, 34, cYellow
+        Text = "Board(" + TRIM$(Row) + ", " + TRIM$(Column) + ")"
+        IF Board(Row, Column).State THEN
+            Txt 460, 474, Text + ".State = True", cText
+            Txt 460, 498, Text + ".Shade = " + TRIM$(Board(Row, Column).Shade), cYellow
+        ELSE
+            Txt 460, 474, Text + ".State = False", cText
+            Txt 460, 498, "nothing here", cDim
+        END IF
+    ELSE
+        CellX = AtX!(BoardLeft + ColumnX&(Column))
+        CellY = AtY!(BoardTop + RowY&(Row))
+        LINE (AtX!(BoardLeft), AtY!(BoardTop))-(AtX!(BoardLeft + 604), AtY!(BoardTop)), cDim
+        IF Column > 1 THEN Arrow AtX!(BoardLeft), CellY + 16, CellX, CellY + 16, cBlue
+        Arrow CellX + 20, AtY!(BoardTop), CellX + 20, CellY, cPink
+        Tiny AtX!(BoardLeft) + 4, AtY!(BoardTop) - 16, "0", cText
+        Txt AtX!(BoardLeft + 604) + 10, AtY!(1000) - 8, "800, the ground", cDim
+        LINE (AtX!(BoardLeft), AtY!(1000))-(AtX!(BoardLeft + 604) + 6, AtY!(1000)), cDim
+
+        Txt 460, 60, "Column " + TRIM$(Column), cDim
+        Heading 460, 88, "(" + TRIM$(Column) + " - 1) * 151 = " + TRIM$(ColumnX&(Column)), cBlue
+        Txt 460, 170, "Row " + TRIM$(Row), cDim
+        Heading 460, 198, "800 - 65 * " + TRIM$(Row) + " = " + TRIM$(RowY&(Row)), cPink
+        BlockAt 500, 290, 1.3, 3
+        Arrow 500, 392, 695, 392, cDim
+        TxtC 598, 404, "150, and 1 of space", cDim
+        Arrow 720, 290, 720, 374, cDim
+        Txt 732, 326, "64, and 1", cDim
+    END IF
+END SUB
+
+SUB ShowFall (Phase AS LONG)
+    '1: a new block, 2: parts of a pixel, 3: never skip a row, 4: landing
+    STATIC Chance AS SINGLE, Counts(1 TO 3) AS LONG, Naive AS SINGLE, Exact AS SINGLE, Moved AS LONG, Rounded AS LONG
+    STATIC Steps AS LONG, Speed AS SINGLE, Part AS SINGLE, Lines(1 TO 9) AS STRING
+    DIM i AS LONG, n AS LONG, Drop AS SINGLE, Result AS LONG, Moment AS LONG, Over AS LONG, Tint AS _UNSIGNED LONG
+
+    SELECT CASE Phase
+        CASE 1
+            WholeView 40
+            n = T MOD 150
+            IF T = 0 THEN
+                FOR i = 1 TO 3
+                    Counts(i) = 0
+                NEXT i
+            END IF
+            IF n = 0 THEN
+                IF T MOD 1500 = 0 THEN ClearBoard
+                Chance = RND
+                StartBlock
+                NextShade = INT(Chance * 3) + 1
+                Counts(NextShade) = Counts(NextShade) + 1
+                FallSpeed = 5
+                SetState FALLING
+            END IF
+            IF n > 60 AND BlockPut = 0 THEN
+                IF StepBlock&(8) = BLOCKTOPPEDOUT THEN ClearBoard
+            END IF
+            DrawGame LSKY + LPANEL + LBLOCKS + LSTRIP + LINFO
+
+            Txt 430, 40, "RND = " + Num$(Chance, 2), cText
+            LINE (430, 130)-(820, 130), cDim
+            FOR i = 0 TO 2
+                RoundBox 430 + i * 130, 134, 128, 34, 6, Theme(i + 1)
+                TxtC 494 + i * 130, 145, TRIM$(i + 1), InkOn~&(i + 1)
+                TxtC 430 + i * 130, 178, TRIM$(i), cDim
+            NEXT i
+            TxtC 820, 178, "3", cDim
+            Drop = Ease!(n, 0, 34)
+            Disc 430 + Chance * 390 * Drop, 116 - 40 * SIN(Drop * 3.1416), 9, cYellow
+            IF n > 34 THEN
+                Txt 430, 214, "INT(" + Num$(Chance, 2) + " * 3) + 1  =  " + TRIM$(NextShade), cYellow
+                Arrow 430 + Chance * 390, 214, 430 + Chance * 390, 172, cYellow
+            END IF
+            Txt 430, 268, "CurrentShade = " + TRIM$(CurrentShade) + ", which was NEXT before", cText
+            Txt 430, 294, "CurrentColumn = " + TRIM$(CurrentColumn), cText
+            Txt 430, 346, "How many of each so far", cDim
+            FOR i = 1 TO 3
+                Drop = 300 * Counts(i) / Limit!(Counts(1) + Counts(2) + Counts(3), 3, 9999)
+                RoundBox 430, 340 + i * 36, 4 + Drop, 26, 5, Theme(i)
+                Txt 444 + Drop, 347 + i * 36, TRIM$(Counts(i)), cText
+            NEXT i
+            Txt 430, 496, "In the long run, a third each", cDim
+
+        CASE 2
+            WholeView -400
+            IF T = 0 THEN Speed = 5.75
+            IF T = 0 OR SliderGrab = 1 OR Steps >= 40 THEN
+                Steps = 0
+                Exact = 0
+                Moved = 0
+                Rounded = 0
+                Part = 0
+                FOR i = 1 TO 9
+                    Lines(i) = ""
+                NEXT i
+            END IF
+            IF T MOD 30 = 29 AND SliderGrab = 0 THEN
+                Steps = Steps + 1
+                FOR i = 9 TO 2 STEP -1
+                    Lines(i) = Lines(i - 1)
+                NEXT i
+                Lines(1) = Num$(Speed, 2) + " + " + Num$(Part, 2) + " = " + Num$(Speed + Part, 2)
+                n = INT(Speed + Part)
+                Part = Speed + Part - n
+                Lines(1) = Lines(1) + "   goes " + TRIM$(n) + ", keeps " + Num$(Part, 2)
+                Moved = Moved + n
+                Exact = Exact + Speed
+                Rounded = Rounded + INT(Speed)
+            END IF
+            FOR i = 0 TO 2
+                RoundBox 30 + i * 124, 40, 112, 420, 10, &HFF232034~&
+            NEXT i
+            Drop = 1.55
+            BlockAt 34, 44 + Rounded * Drop, .7, 3
+            BlockAt 158, 44 + Moved * Drop, .7, 2
+            BlockAt 282, 44 + Exact * Drop, .7, 1
+            TxtC 86, 474, TRIM$(Rounded), cPink
+            TxtC 210, 474, TRIM$(Moved), cGreen
+            TxtC 334, 474, Num$(Exact, 2), cText
+            Tiny 86, 500, "rounded down", cDim
+            Tiny 210, 500, "with FallPart", cDim
+            Tiny 334, 500, "exactly", cDim
+            Txt 430, 50, "Tick " + TRIM$(Steps), cDim
+            FOR i = 1 TO 9
+                IF i = 1 THEN Tint = cYellow ELSE Tint = cDim
+                Txt 430, 60 + i * 28, Lines(i), Tint
+            NEXT i
+            Txt 430, 350, "FallPart", cText
+            RoundBox 510, 348, 300, 16, 8, cLine
+            RoundBox 510, 348, 300 * Part, 16, 8, cOrange
+            Txt 430, 376, "when it is full, one more pixel", cDim
+            Speed = Slider!(1, 450, 440, 320, "FallSpeed = " + Num$(Speed, 2), 1, 7, Speed)
+            Speed = INT(Speed * 20 + .5) / 20
+
+        CASE 3
+            WholeView -400
+            Moment = T MOD 360
+            IF Moment = 0 THEN
+                ClearBoard
+                FillRow 1, "4000"
+                FillRow 2, "3000"
+                FallFrom 1, 1, 445, 64
+                Naive = 445
+            END IF
+            Over = False
+            IF RowAt&(Naive) <= 2 THEN Over = True
+            IF Moment MOD 45 = 44 THEN
+                IF Over = 0 THEN Naive = Naive + 50
+                IF BlockPut = 0 THEN Result = StepBlock&(50)
+            END IF
+            HeadingC 220, 24, "All the way", cPink
+            HeadingC 600, 24, "Stopping at each row", cGreen
+            FOR i = 0 TO 1
+                n = 110 + i * 380
+                RoundBox n - 14, 56, 260, 442, 10, &HFF232034~&
+                FOR Result = 1 TO 5
+                    Dashed n - 14, 490 - Result * 86, n + 246, 490 - Result * 86, cDim
+                    TxtR n - 22, 490 - Result * 86 + 36, TRIM$(Result), cDim
+                NEXT Result
+                BlockAt n + 16, 404, 1.32, 4
+                BlockAt n + 16, 318, 1.32, 3
+            NEXT i
+            BlockAt 126, 490 - (800 - Naive) * 1.323, 1.32, 1
+            BlockAt 506, 490 - (800 - Y) * 1.323, 1.32, 1
+            IF Over THEN Tag 220, 520, "inside the pile!", cPink
+            IF BlockPut THEN
+                Tag 600, 520, "landed on row " + TRIM$(CurrentRow), cGreen
+            ELSEIF AlignedWithRow THEN
+                Tag 600, 520, "aligned: anything below?", cYellow
+            ELSE
+                Tag 600, 520, "Y = " + TRIM$(Y), cText
+            END IF
+            Hint = "Steps of 50, one at a time"
+
+        CASE 4
+            NearView 0
+            IF T = 0 THEN
+                FillRow 1, "4530"
+                FillRow 2, "3100"
+                FillRow 3, "2000"
+                FallFrom 1, 2, 300, 3
+            ELSEIF PlayTurn&(1, 90) THEN
+                SELECT CASE TurnCount MOD 4
+                    CASE 0
+                        ClearBoard
+                        FillRow 1, "4530"
+                        FillRow 2, "3100"
+                        FillRow 3, "2000"
+                        FallFrom 1, 2, 300, 3
+                        CurrentShade = 2
+                    CASE 1: FallFrom 2, 4, 300, 3
+                    CASE 2: FallFrom 1, 3, 300, 3
+                    CASE 3: FallFrom 3, 1, 300, 3
+                END SELECT
+            END IF
+            IF T = 0 THEN CurrentShade = 2
+            DrawGame LSKY + LPANEL + LBLOCKS
+            DrawTable 570, 30, 64, 34, 9, True
+            Txt 540, 380, "CurrentRow = " + TRIM$(CurrentRow), cText
+            IF State = SPAWNING THEN
+                Txt 540, 406, "It has landed: it's in the table", cGreen
+            ELSE
+                IF CurrentRow > 1 THEN FrameCell CurrentRow - 1, CurrentColumn, cYellow
+                Txt 540, 406, "Is there something below?", cYellow
+                IF CurrentRow = 1 THEN
+                    Txt 540, 432, "The ground!", cGreen
+                ELSEIF Board(CurrentRow - 1, CurrentColumn).State THEN
+                    Txt 540, 432, "Yes, but there's still a gap", cText
+                ELSE
+                    Txt 540, 432, "No", cDim
+                END IF
+            END IF
+    END SELECT
+END SUB
+
+SUB ShowMove (Phase AS LONG)
+    '1: room to move, 2: a key that waits, 3: a finger
+    STATIC Wanted AS LONG, Side AS LONG, Answer AS LONG, AnswerT AS LONG, Finger AS SINGLE, Kept AS STRING
+    DIM n AS LONG, Target AS LONG, Good AS LONG, Used AS LONG, Follow AS SINGLE
+
+    SELECT CASE Phase
+        CASE 1
+            NearView 0
+            IF T = 0 THEN
+                FillRow 1, "4354"
+                FillRow 2, "3032"
+                FillRow 3, "2021"
+                FillRow 4, "1000"
+                FillRow 5, "3000"
+                FillRow 6, "2000"
+                Wanted = 0
+                AnswerT = 999
+            END IF
+            IF T = 0 OR BlockPut <> 0 THEN
+                IF T > 0 THEN
+                    Board(CurrentRow, CurrentColumn).State = False
+                    Board(CurrentRow, CurrentColumn).Shade = 0
+                END IF
+                FallFrom 1, 2, 290, 1
+            END IF
+            IF T MOD 3 = 0 THEN n = StepBlock&(1)
+            IF KeyCode = 65 OR KeyCode = 97 THEN Wanted = -1: UserPlaying = 400
+            IF KeyCode = 68 OR KeyCode = 100 THEN Wanted = 1: UserPlaying = 400
+            IF UserPlaying > 0 THEN
+                UserPlaying = UserPlaying - 1
+            ELSEIF T MOD 90 = 60 THEN
+                IF INT(T / 90) MOD 6 < 3 THEN Wanted = 1 ELSE Wanted = -1
+            END IF
+            IF Wanted <> 0 AND BlockPut = 0 THEN
+                Answer = 0
+                Target = CurrentColumn + Wanted
+                IF Target < 1 OR Target > Columns THEN
+                    Answer = 2
+                ELSEIF Board(CurrentRow, Target).State THEN
+                    Answer = 3
+                END IF
+                Used = MoveSideways&(Wanted)
+                AnswerT = 0
+                Side = Wanted
+                Wanted = 0
+            END IF
+            DrawGame LSKY + LPANEL + LBLOCKS
+            AnswerT = AnswerT + 1
+            Hint = "A, D: move"
+            Heading 536, 60, "MoveSideways&", cText
+            IF AnswerT < 70 THEN
+                IF Side > 0 THEN Txt 536, 100, "to the right", cYellow ELSE Txt 536, 100, "to the left", cYellow
+                CheckLine 150, "Still falling?", True
+                CheckLine 190, "Is there a column?", Answer <> 2
+                IF Answer <> 2 THEN CheckLine 230, "Is the cell empty?", Answer <> 3
+                IF Answer = 0 THEN
+                    Txt 536, 290, "Then go: CurrentColumn = " + TRIM$(CurrentColumn), cGreen
+                ELSE
+                    Txt 536, 290, "Then nothing happens", cPink
+                    Target = CurrentColumn + Side
+                    IF Target >= 1 AND Target <= Columns THEN
+                        FrameCell CurrentRow, Target, cPink
+                    ELSE
+                        Tag AtX!(BoardLeft + ColumnX&(CurrentColumn) + 75), AtY!(BoardTop + Y) - 24, "no column there", cPink
+                    END IF
+                END IF
+            ELSE
+                Txt 536, 100, "waiting for a key", cDim
+            END IF
+
+        CASE 2
+            NearView 0
+            IF T = 0 THEN
+                FillRow 1, "5435"
+                FillRow 2, "3240"
+                FillRow 3, "2030"
+                FallFrom 2, 1, 330, 5
+                Answer = 0 'the scene
+                AnswerT = 0
+                Kept = ""
+            END IF
+            'Answer: 0 a block that merges, 1 the next block, 2 a pause
+            IF Answer = 0 THEN
+                IF T MOD 2 = 0 THEN Tick
+                IF State = MERGING AND StateTicks = 12 THEN Kept = "Right"
+                IF State = SPAWNING THEN
+                    Answer = 1
+                    AnswerT = 0
+                    FallFrom 1, 2, 230, 3
+                    BlockPut = False
+                END IF
+            ELSEIF Answer = 1 THEN
+                AnswerT = AnswerT + 1
+                IF AnswerT = 50 THEN
+                    Used = MoveSideways&(1)
+                    Kept = "used"
+                END IF
+                IF AnswerT > 30 THEN
+                    IF State = FALLING AND BlockPut = 0 THEN n = StepBlock&(2)
+                END IF
+                IF BlockPut THEN Answer = 2: AnswerT = 0
+            ELSE
+                AnswerT = AnswerT + 1
+                IF AnswerT > 90 THEN
+                    ClearBoard
+                    FillRow 1, "5435"
+                    FillRow 2, "3240"
+                    FillRow 3, "2030"
+                    FallFrom 2, 1, 330, 5
+                    Answer = 0
+                    Kept = ""
+                END IF
+            END IF
+            DrawGame LSKY + LPANEL + LBLOCKS
+            KeyPicture 566, 60, "Left", False
+            Good = False
+            IF Answer = 0 AND State = MERGING AND StateTicks >= 12 AND StateTicks < 26 THEN Good = True
+            KeyPicture 686, 60, "Right", Good
+            IF Good THEN Txt 540, 136, "A key, while the blocks merge!", cYellow ELSE Txt 540, 136, "What the player presses", cDim
+            Arrow 676, 166, 676, 216, cDim
+            RoundBox 566, 222, 220, 70, 14, cLine
+            TxtC 676, 236, "PendingKey", cDim
+            IF Kept = "Right" THEN HeadingC 676, 262, "Right", cYellow ELSE TxtC 676, 264, "(empty)", &HFF6A6684~&
+            Arrow 676, 300, 676, 350, cDim
+            IF Kept = "used" THEN
+                TxtC 676, 366, "The new block obeyed it", cGreen
+            ELSEIF Answer = 1 THEN
+                TxtC 676, 366, "A new block: any keys?", cYellow
+            ELSE
+                TxtC 676, 366, "The next block will read it", cDim
+            END IF
+            TxtC 676, 430, StateName$(State), cText
+
+        CASE 3
+            WholeView 40
+            IF T = 0 OR State = SPAWNING THEN
+                IF T MOD 2400 = 0 OR BoardInDanger& <> 0 THEN ClearBoard
+                FallFrom RandomInt&(3), 2, 0, 1.5
+                ForgetPointer
+                AnswerT = 0
+                Finger = 220
+            END IF
+            AnswerT = AnswerT + 1
+            'The finger: right, right, back, and then still
+            IF IsDown <> 0 AND OnStage <> 0 AND PointX < 380 THEN UserPlaying = 120
+            IF UserPlaying > 0 THEN
+                UserPlaying = UserPlaying - 1
+                Finger = (PointX - ViewLeft) / ViewZoom
+                Good = False
+                IF IsDown THEN Good = True
+            ELSE
+                Follow = 220 + 230 * Ease!(AnswerT, 40, 110) - 130 * Ease!(AnswerT, 140, 190)
+                Finger = Follow
+                Good = False
+                IF AnswerT > 44 AND AnswerT < 205 THEN Good = True
+                IF AnswerT > 235 THEN Good = True
+            END IF
+            'What ReadPointer does with each event of the mouse
+            PointerX = Finger
+            IF Good = 0 THEN
+                ForgetPointer
+            ELSEIF Pointer = RELEASED THEN
+                Pointer = PRESSED
+                SwipeX = PointerX
+            ELSE
+                FollowPointer
+            END IF
+            Tick
+            IF State = MERGING OR State = CLEARING THEN Tick
+            DrawGame LSKY + LPANEL + LBLOCKS
+            IF UserPlaying > 0 THEN Follow = PointY ELSE Follow = 400
+            IF Good THEN
+                Disc AtX!(Finger), Follow, 24, _RGBA32(255, 255, 255, 60)
+                Disc AtX!(Finger), Follow, 15, _RGBA32(255, 255, 255, 170)
+            ELSE
+                Disc AtX!(Finger), Follow, 24, _RGBA32(255, 255, 255, 36)
+            END IF
+            Hint = "Drag the picture yourself"
+
+            Txt 430, 50, "PointerX = " + TRIM$(PointerX), cText
+            Txt 430, 78, "SwipeX = " + TRIM$(SwipeX), cText
+            Txt 430, 130, "PointerX - SwipeX", cDim
+            LINE (630, 154)-(630, 192), cDim
+            RoundBox 438, 160, 384, 24, 6, cLine
+            Follow = 0
+            IF Good THEN Follow = Limit!((PointerX - SwipeX) * 2, -192, 192)
+            IF Follow > 0 THEN RoundBox 630, 160, Follow, 24, 6, cOrange
+            IF Follow < 0 THEN RoundBox 630 + Follow, 160, -Follow, 24, 6, cOrange
+            TxtC 438, 200, "-96", cDim
+            TxtC 822, 200, "96", cDim
+            Txt 430, 230, "At 96, one column and start again", cDim
+            Txt 430, 300, "HeldTicks = " + TRIM$(HeldTicks), cText
+            RoundBox 438, 326, 384, 24, 6, cLine
+            RoundBox 438, 326, 384 * Limit!(HeldTicks / HoldTicks, 0, 1), 24, 6, cBlue
+            IF HeldTicks >= HoldTicks THEN
+                Txt 430, 366, "Held: 30 units per tick", cBlue
+            ELSE
+                Txt 430, 366, "At 15, the block speeds up", cDim
+            END IF
+            SELECT CASE Pointer
+                CASE RELEASED: Heading 430, 440, "RELEASED", cDim
+                CASE PRESSED: Heading 430, 440, "PRESSED", cBlue
+                CASE SWIPING: Heading 430, 440, "SWIPING", cOrange
+            END SELECT
+    END SELECT
+END SUB
+
+SUB CheckLine (Top AS SINGLE, Text AS STRING, Good AS LONG)
+    Txt 536, Top, Text, cText
+    IF Good THEN Txt 770, Top, "yes", cGreen ELSE Txt 770, Top, "no", cPink
+END SUB
+
+SUB KeyPicture (Left AS SINGLE, Top AS SINGLE, Text AS STRING, Lit AS LONG)
+    IF Lit THEN
+        RoundBox Left, Top + 4, 100, 50, 10, cOrange
+        TxtC Left + 50, Top + 24, Text, &HFF341C54~&
+    ELSE
+        RoundBox Left, Top + 6, 100, 50, 10, &HFF232034~&
+        RoundBox Left, Top, 100, 50, 10, cLine
+        TxtC Left + 50, Top + 19, Text, cText
+    END IF
+END SUB
+
+SUB ShowMerge (Phase AS LONG)
+    '1: a merge, 2: a chain, 3: the darkest
+    STATIC Lines(1 TO 5) AS STRING, Total AS LONG, Seen AS LONG
+    DIM i AS LONG, Start AS LONG, Points AS LONG
+
+    NearView 0
+    IF T = 0 THEN
+        Start = True
+    ELSE
+        i = 2
+        IF Phase = 2 AND State = MERGING THEN i = 1
+        IF PlayTurn&(i, 110) THEN Start = True
+    END IF
+    IF Start THEN
+        ClearBoard
+        Score = 0
+        Seen = 0
+        Total = 0
+        FOR i = 1 TO 5
+            Lines(i) = ""
+        NEXT i
+        SELECT CASE Phase
+            CASE 1
+                FillRow 1, "5434"
+                i = TurnCount MOD 3 + 1
+                FillRow 2, "3" + TRIM$(i) + "00"
+                FallFrom i, 2, 330, 5
+            CASE 2
+                FillRow 1, "4554"
+                FillRow 2, "3430"
+                FillRow 3, "2320"
+                FillRow 4, "0200"
+                FillRow 5, "0100"
+                FallFrom 1, 2, 270, 5
+            CASE 3
+                FillRow 1, "3524"
+                FillRow 2, "0410"
+                IF TurnCount MOD 2 = 1 THEN FillRow 2, "0310"
+                FallFrom 4, 2, 330, 5
+                IF TurnCount MOD 2 = 1 THEN FallFrom 3, 2, 330, 5
+        END SELECT
+    END IF
+    DrawGame LSKY + LPANEL + LBLOCKS + LEFFECTS
+
+    IF MergeChain > Seen THEN
+        Seen = MergeChain
+        Points = 2 * CurrentShade * MergeChain
+        Total = Total + Points
+        Lines(Seen) = TRIM$(CurrentShade) + " and " + TRIM$(CurrentShade) + ":   2 x " + TRIM$(CurrentShade) + " x " + TRIM$(Seen) + " = " + TRIM$(Points)
+    END IF
+
+    SELECT CASE Phase
+        CASE 1
+            DrawTable 570, 40, 64, 40, 6, True
+            IF State = MERGING THEN
+                Frame 570 + (CurrentColumn - 1) * 64, 40 + (6 - CurrentRow) * 40, 64, 80, cYellow
+                Txt 540, 330, "The same shade: they merge", cYellow
+            ELSEIF State = SPAWNING THEN
+                Txt 540, 330, "One block, one shade darker", cGreen
+            ELSE
+                Txt 540, 330, "CurrentShade = " + TRIM$(CurrentShade), cText
+            END IF
+            Txt 540, 380, "The upper cell: State = False", cDim
+            Txt 540, 406, "The lower cell: Shade + 1", cDim
+        CASE 2
+            Heading 540, 40, "The chain", cText
+            FOR i = 1 TO 5
+                IF i = Seen THEN Txt 540, 60 + i * 34, Lines(i), cYellow ELSE Txt 540, 60 + i * 34, Lines(i), cText
+            NEXT i
+            IF Seen > 0 THEN HugeC 676, 290, "+" + TRIM$(Total), cYellow
+            IF State = SPAWNING THEN Txt 540, 370, "And now it meets a 5: the end", cDim
+            Txt 540, 430, "MergeChain = " + TRIM$(Seen), cText
+        CASE 3
+            Txt 540, 40, "What can still merge", cDim
+            FOR i = 1 TO 5
+                BlockAt 540, 66 + (i - 1) * 62, .7, i
+                BlockAt 652, 66 + (i - 1) * 62, .7, i
+                IF i < 5 THEN Txt 776, 82 + (i - 1) * 62, "yes", cGreen ELSE Txt 776, 82 + (i - 1) * 62, "never", cPink
+            NEXT i
+            IF State = SPAWNING THEN
+                Txt 540, 410, "CanMerge& = False", cPink
+                IF Board(2, 2).Shade = 5 THEN Txt 540, 436, "Two dark ones, one over the other", cText ELSE Txt 540, 436, "It stops when the shades differ", cText
+            END IF
+    END SELECT
+END SUB
+
+SUB ShowRows (Phase AS LONG)
+    '1: looking for a row, 2: taking it out
+    STATIC Row AS LONG, Column AS LONG, Matching AS LONG, Rest AS LONG
+    DIM i AS LONG, j AS LONG, Start AS LONG, Done AS SINGLE
+
+    NearView 0
+    IF T = 0 THEN Start = True
+    IF Phase = 1 THEN
+        IF Start THEN
+            ClearBoard
+            FillRow 1, "5545"
+            FillRow 2, "4343"
+            FillRow 3, "3333"
+            FillRow 4, "2120"
+            Row = 1
+            Column = 0
+            Matching = 0
+            Rest = 0
+            BlockPut = True
+        END IF
+        IF Matching = Columns AND Column = Columns THEN
+            Rest = Rest + 1
+            IF Rest = 70 THEN ClearNextLine
+            IF Rest > 70 AND State = CLEARING THEN Tick
+            IF Rest > 220 THEN T = -1
+        ELSEIF T MOD 22 = 21 THEN
+            Column = Column + 1
+            IF Column > Columns THEN
+                Column = 1
+                Row = Row + 1
+                Matching = 0
+            END IF
+            IF Board(Row, Column).State AND Board(Row, Column).Shade = Board(Row, 1).Shade THEN Matching = Matching + 1
+        END IF
+        DrawGame LSKY + LPANEL + LBLOCKS + LEFFECTS
+        IF Rest < 70 AND Column > 0 THEN
+            FOR i = 1 TO Column
+                IF Board(Row, i).State AND Board(Row, i).Shade = Board(Row, 1).Shade THEN FrameCell Row, i, cGreen ELSE FrameCell Row, i, cPink
+            NEXT i
+            FrameCell Row, Column, cYellow
+        END IF
+        DrawTable 570, 40, 64, 40, 6, False
+        IF Rest < 70 AND Column > 0 THEN Frame 570 + (Column - 1) * 64, 40 + (6 - Row) * 40, 64, 40, cYellow
+        Txt 540, 320, "Row = " + TRIM$(Row), cText
+        Txt 540, 346, "The first one is a " + TRIM$(Board(Row, 1).Shade), cText
+        Txt 540, 372, "Matching = " + TRIM$(Matching), cYellow
+        IF Rest > 0 THEN
+            Txt 540, 410, "Four! This is the row", cGreen
+        ELSEIF Column = Columns THEN
+            Txt 540, 410, "Not this one", cPink
+        END IF
+        EXIT SUB
+    END IF
+
+    'Phase 2, in slow motion in the table: Row is the one being copied
+    IF Start THEN
+        ClearBoard
+        FillRow 1, "5434"
+        FillRow 2, "3333"
+        FillRow 3, "4232"
+        FillRow 4, "2010"
+        FillRow 5, "1000"
+        Row = 1
+        Rest = 0
+        BlockPut = True
+        ClearNextLine
+    END IF
+    Rest = Rest + 1
+    IF State = CLEARING THEN
+        IF StateTicks < LineSteps THEN
+            Tick
+        ELSE
+            'RemoveLine, one row at a time
+            IF Row = 1 THEN
+                Row = 2
+                Rest = 0
+                FOR i = 1 TO Columns
+                    Board(2, i).State = False
+                    Board(2, i).Shade = 0
+                NEXT i
+                SetState FALLING
+            END IF
+        END IF
+    ELSEIF Rest MOD 60 = 0 AND Row >= 2 AND Row < 6 THEN
+        FOR i = 1 TO Columns
+            Board(Row, i).State = Board(Row + 1, i).State
+            Board(Row, i).Shade = Board(Row + 1, i).Shade
+            Board(Row + 1, i).State = False
+            Board(Row + 1, i).Shade = 0
+        NEXT i
+        Row = Row + 1
+    ELSEIF Rest > 420 THEN
+        T = -1
+    END IF
+    DrawGame LSKY + LPANEL + LBLOCKS + LEFFECTS
+    DrawTable 570, 40, 64, 40, 6, False
+    IF State = CLEARING THEN
+        Frame 570, 40 + 4 * 40, 256, 40, cYellow
+        Txt 540, 320, "Row 2 is full: take it out", cYellow
+    ELSEIF Row < 6 THEN
+        FOR j = 1 TO Columns
+            Arrow 602 + (j - 1) * 64, 40 + (6 - Row - .7) * 40, 602 + (j - 1) * 64, 40 + (6 - Row + .6) * 40, cYellow
+        NEXT j
+        Txt 540, 320, "Row " + TRIM$(Row) + " takes what is in row " + TRIM$(Row + 1), cYellow
+    ELSE
+        Txt 540, 320, "Done", cGreen
+        FrameCell 1, 3, cPink
+        FrameCell 2, 3, cPink
+        Txt 540, 350, "3 on 3, and they stay like that", cPink
+    END IF
+    Hint = "In the game this takes no time at all"
+END SUB
+
+SUB ShowPrices (Phase AS LONG)
+    '1: a chain, 2: levels, 3: the table of modes
+    STATIC First AS SINGLE, ShownLevel AS SINGLE, Drops(1 TO 4) AS SINGLE
+    DIM i AS LONG, j AS LONG, n AS LONG, Points AS LONG, Total AS LONG, Top AS SINGLE, Wide AS SINGLE, Left AS SINGLE
+    DIM Tint AS _UNSIGNED LONG, Before AS SINGLE, Now AS SINGLE
+
+    WholeView -400
+    SELECT CASE Phase
+        CASE 1
+            IF T = 0 THEN First = 1
+            IF SliderTouched(1) = 0 THEN First = INT(T / 300) MOD 4 + 1
+            n = INT(First + .5)
+            FOR i = n TO 4
+                Points = 2 * i * (i - n + 1)
+                Top = 40 + (i - n) * 82
+                Wide = 1
+                IF SliderTouched(1) = 0 THEN Wide = Ease!(T MOD 300, (i - n) * 40, (i - n) * 40 + 40)
+                IF Wide > 0 THEN
+                    BlockAt 40, Top, .72, i
+                    TxtC 164, Top + 17, "+", cText
+                    BlockAt 180, Top, .72, i
+                    Txt 310, Top + 17, "2 x " + TRIM$(i) + " x " + TRIM$(i - n + 1), cText
+                    RoundBox 420, Top + 4, 8 + 8 * Points * Wide, 38, 8, Theme(i + 1)
+                    Txt 440 + 8 * Points * Wide, Top + 17, TRIM$(INT(Points * Wide + .5)), cText
+                    Total = Total + INT(Points * Wide + .5)
+                END IF
+            NEXT i
+            LINE (40, 372)-(820, 372), cLine
+            Txt 40, 392, "The whole chain", cText
+            RoundBox 420, 384, 6 * Total, 28, 8, cYellow
+            Txt 432 + 6 * Total, 392, TRIM$(Total), cYellow
+            Txt 40, 430, "A row", cText
+            RoundBox 420, 422, 6 * 40, 28, 8, cDim
+            Txt 432 + 6 * 40, 430, "40", cDim
+            First = Slider!(1, 54, 484, 240, "The chain starts with a " + TRIM$(n), 1, 4, First)
+
+        CASE 2
+            IF T = 0 THEN ShownLevel = 1
+            IF SliderTouched(1) = 0 THEN ShownLevel = 1 + 19 * Ease!(T MOD 900, 60, 700)
+            n = INT(ShownLevel + .5)
+            'The chart
+            LINE (60, 30)-(60, 400), cDim
+            LINE (60, 400)-(520, 400), cDim
+            FOR i = 10 TO 30 STEP 10
+                Dashed 60, 400 - i * 12, 520, 400 - i * 12, cLine
+                TxtR 50, 394 - i * 12, TRIM$(i), cDim
+            NEXT i
+            Tiny 440, 26, "MaxSpeed", cDim
+            FOR i = 5 TO 20 STEP 5
+                TxtC 60 + (i - 1) * 24, 410, TRIM$(i), cDim
+            NEXT i
+            Txt 60, 14, "units per tick", cDim
+            FOR i = ZENMODE TO FILLMODE
+                GameMode = i
+                Tint = ModeTint~&(i)
+                FOR j = 1 TO 20
+                    Level = j
+                    Now = LevelSpeed!
+                    IF j > 1 THEN Thick 60 + (j - 2) * 24, 400 - Before * 12, 60 + (j - 1) * 24, 400 - Now * 12, 3, Tint
+                    Before = Now
+                NEXT j
+                Level = n
+                Now = LevelSpeed!
+                Disc 60 + (n - 1) * 24, 400 - Now * 12, 7, Tint
+                'and the blocks
+                Left = 556 + (i - 1) * 74
+                RoundBox Left, 30, 66, 400, 8, &HFF232034~&
+                Drops(i) = Drops(i) + Now * .415
+                IF Drops(i) > 366 THEN Drops(i) = 0
+                BlockAt Left + 2, 34 + Drops(i), .415, i
+                Tiny Left + 33, 440, ModeName$(i), Tint
+                Tiny Left + 33, 460, Num$(Now, 1), cText
+            NEXT i
+            Dashed 60 + (n - 1) * 24, 400, 60 + (n - 1) * 24, 40, cDim
+            GameMode = NORMALMODE
+            Level = 1
+            ShownLevel = Slider!(1, 74, 470, 430, "Level " + TRIM$(n), 1, 20, ShownLevel)
+
+        CASE 3
+            n = INT(T / 150) MOD 4 + 1
+            IF OnStage <> 0 AND PointY > 90 AND PointY < 330 THEN n = INT((PointY - 90) / 60) + 1
+            RESTORE ModeColumns
+            FOR j = 1 TO 8
+                READ Before
+                Left = Before
+                ModeHead j, Left
+            NEXT j
+            FOR i = 1 TO 4
+                Top = 90 + (i - 1) * 60
+                IF i = n THEN RoundBox 16, Top, 828, 52, 12, &HFF3E2A26~&
+                Heading 30, Top + 17, ModeName$(i), ModeTint~&(i)
+                TxtC 180, Top + 21, TRIM$(Modes(i).Speed), cText
+                TxtC 266, Top + 21, TRIM$(Modes(i).SpeedUp) + "%", cText
+                TxtC 352, Top + 21, TRIM$(Modes(i).MergeRate), cText
+                PriceAt 438, Top + 21, Modes(i).BlockPoints
+                PriceAt 524, Top + 21, Modes(i).MergePoints
+                PriceAt 610, Top + 21, Modes(i).ShadePoints
+                PriceAt 696, Top + 21, Modes(i).LinePoints
+                PriceAt 796, Top + 21, Modes(i).FillPoints
+            NEXT i
+            SELECT CASE n
+                CASE 1: HeadingC 430, 390, "Slow and quiet", cText
+                CASE 2: HeadingC 430, 390, "Think a little faster", cText
+                CASE 3: HeadingC 430, 390, "Can you believe your eyes?", cText
+                CASE 4: HeadingC 430, 390, "Fill the board without merging", cText
+            END SELECT
+            Txt 30, 450, "Two blocks of shade 2 merge:", cDim
+            PriceAt 330, 450, Modes(n).MergePoints + Modes(n).ShadePoints * 2
+            Txt 420, 450, "A full board at the end:", cDim
+            PriceAt 680, 450, Modes(n).FillPoints * 48
+            SELECT CASE n
+                CASE 1: SetMarks "SetMode ZENMODE"
+                CASE 2: SetMarks "SetMode NORMALMODE"
+                CASE 3: SetMarks "SetMode FLASHMODE"
+                CASE 4: SetMarks "SetMode FILLMODE"
+            END SELECT
+            Hint = "Point at a mode"
+    END SELECT
+    EXIT SUB
+    ModeColumns:
+    DATA 180,266,352,438,524,610,696,796
+END SUB
+
+SUB ModeHead (n AS LONG, Middle AS SINGLE)
+    SELECT CASE n
+        CASE 1: Tiny Middle, 56, "Speed", cDim
+        CASE 2: Tiny Middle, 56, "SpeedUp", cDim
+        CASE 3: Tiny Middle, 56, "MergeRate", cDim
+        CASE 4: Tiny Middle, 56, "Block", cDim
+        CASE 5: Tiny Middle, 56, "Merge", cDim
+        CASE 6: Tiny Middle, 56, "per shade", cDim
+        CASE 7: Tiny Middle, 56, "Row", cDim
+        CASE 8: Tiny Middle, 56, "Filled cell", cDim
+    END SELECT
+END SUB
+
+SUB PriceAt (Middle AS SINGLE, Top AS SINGLE, Points AS LONG)
+    IF Points > 0 THEN
+        TxtC Middle, Top, "+" + TRIM$(Points), cGreen
+    ELSEIF Points < 0 THEN
+        TxtC Middle, Top, TRIM$(Points), cPink
+    ELSE
+        TxtC Middle, Top, "0", cDim
+    END IF
+END SUB
+
+FUNCTION ModeName$ (Mode AS LONG)
+    SELECT CASE Mode
+        CASE ZENMODE: ModeName$ = "Zen"
+        CASE NORMALMODE: ModeName$ = "Normal"
+        CASE FLASHMODE: ModeName$ = "Flash"
+        CASE FILLMODE: ModeName$ = "Fill"
+    END SELECT
+END FUNCTION
+
+FUNCTION ModeTint~& (Mode AS LONG)
+    SELECT CASE Mode
+        CASE ZENMODE: ModeTint~& = cBlue
+        CASE NORMALMODE: ModeTint~& = cOrange
+        CASE FLASHMODE: ModeTint~& = cPink
+        CASE FILLMODE: ModeTint~& = cGreen
+    END SELECT
+END FUNCTION
+
+SUB ShowDanger (Phase AS LONG)
+    '1: a pile of 11, 2: the top row
+    DIM i AS LONG, Start AS LONG
+
+    WholeView 40
+    IF T = 0 THEN Start = True
+    IF T > 0 THEN
+        i = 160
+        IF Phase = 2 AND State = ENDSCREEN THEN i = 200
+        IF PlayTurn&(1, i) THEN Start = True
+    END IF
+    IF Start THEN
+        IF TurnCount MOD 2 = 0 OR Phase = 2 THEN
+            ClearBoard
+            InGame = True
+            InDanger = False
+            GameOver = False
+            Score = 0
+            FillRow 1, "5454"
+            FillRow 2, "4543"
+            FillRow 3, "3432"
+            FillRow 4, "2521"
+            FillRow 5, "0410"
+            FillRow 6, "0500"
+            FillRow 7, "0400"
+            FillRow 8, "0500"
+            FillRow 9, "0300"
+            FillRow 10, "0200"
+            IF Phase = 1 THEN FallFrom 1, 2, -20, 2
+            IF Phase = 2 THEN
+                FillRow 11, "0100"
+                InDanger = True
+                DangerStart = Seconds#
+                FallFrom 1, 2, -48, 1
+                IF TurnCount MOD 2 = 1 THEN CurrentShade = 3
+            END IF
+        ELSE
+            FallFrom 1, 2, -48, 1
+        END IF
+    END IF
+    DrawGame LALL
+    IF State <> ENDSCREEN THEN Frame AtX!(BoardLeft), AtY!(BoardTop + RowY&(10 + Phase)), 604 * ViewZoom, 65 * ViewZoom, &HFF8A6A78~&
+
+    IF Phase = 1 THEN
+        Txt 384, AtY!(BoardTop + RowY&(11)) + 12, "row 11", cPink
+        Heading 460, 200, "BoardInDanger&", cText
+        FOR i = 1 TO Columns
+            RoundBox 460 + (i - 1) * 86, 236, 78, 60, 10, &HFF232034~&
+            TxtC 499 + (i - 1) * 86, 248, "column " + TRIM$(i), cDim
+            IF Board(11, i).State THEN TxtC 499 + (i - 1) * 86, 272, "yes!", cPink ELSE TxtC 499 + (i - 1) * 86, 272, "no", cGreen
+        NEXT i
+        IF InDanger THEN Heading 460, 340, "InDanger = True", cPink ELSE Heading 460, 340, "InDanger = False", cGreen
+        IF InDanger THEN Txt 460, 376, "Alarm, red glow, DANGERSONG", cText ELSE Txt 460, 376, "The song of the mode", cText
+        IF State = MERGING THEN Txt 460, 410, "A chain takes the pile down", cYellow
+    ELSE
+        Txt 384, AtY!(BoardTop + RowY&(12)) + 12, "row 12, the last one", cPink
+        Heading 460, 230, "It lands in the top row...", cText
+        BlockAt 460, 280, .8, 1 + 2 * (TurnCount MOD 2)
+        TxtC 598, 299, "on", cDim
+        BlockAt 614, 280, .8, 1
+        IF State = ENDSCREEN THEN
+            Heading 460, 370, "Different: the game is over", cPink
+        ELSEIF State = MERGING OR State = SPAWNING THEN
+            Heading 460, 370, "The same: saved!", cGreen
+        ELSE
+            Heading 460, 370, "What will happen?", cDim
+        END IF
+    END IF
+END SUB

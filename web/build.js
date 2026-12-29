@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds the game for the browser with QBJS, from the same source as the desktop version.
 //   node web/build.js <output folder> [path to qbjs]
-//   node web/build.js --source       only prints the source as a single file
+//   node web/build.js --source [file]    only prints the source as a single file
 "use strict";
 const fs = require("fs"), path = require("path"), os = require("os");
 const ROOT = path.dirname(__dirname);
@@ -33,7 +33,7 @@ async function build(out, qbjs) {
 }
 
 const [out, qbjs] = process.argv.slice(2);
-if (out === "--source") process.stdout.write(source(), "latin1");
+if (out === "--source") process.stdout.write(source(qbjs && path.resolve(qbjs)), "latin1");
 else if (!out) { console.log("Usage: node web/build.js <output folder> [path to qbjs]"); process.exit(1); }
 else build(path.resolve(out), path.resolve(qbjs || path.join(os.homedir(), "git", "qbjs")))
     .then(() => { console.log("Built " + out); process.exit(0); })

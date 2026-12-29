@@ -5,5 +5,8 @@ shades_start.command
 shadyblocks
 shadyblocks.app/
 shadyblocks_start.command
+shadyblocksTutorial
+shadyblocksTutorial.app/
+shadyblocksTutorial_start.command
 shades.dat
 dist/

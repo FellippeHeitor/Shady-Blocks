@@ -1,0 +1,407 @@
+'What each step says, and the code it shows. Say adds text, Game takes lines from the game's
+'files, Idea adds code that is only for the lesson, and Mark highlights lines.
+
+SUB DefineSteps
+    'Part 1 ---------------------------------------------------------------
+    Chapter "What we are building"
+    NewStep "This is Shady Blocks", VGAME, 1
+    Say "Blocks fall, and you choose the column. Two of the same shade merge into a darker one, and four of the same shade in a row disappear. If a pile reaches the top, it's over."
+    Say "The computer is playing here, with the real game's code. Take over with A, D and S whenever you like. At the right are the numbers that make the game what it is."
+    Game "types.bi", "", "'The board and its blocks", "CONST DARKEST"
+    Game "types.bi", "", "'How long things take", "CONST NightBlocks"
+    Game "types.bi", "", "'Going up a level", "CONST MaxSpeed"
+
+    NewStep "One game, two sides", VGAME, 2
+    Say "At the left is what you see: a city at sunset. At the right is what the program sees: a table of numbers. Everything that happens in the game happens in the table."
+    Say "So first we build the rules, with nothing but numbers (part 1), and then we make them look like a city (part 2). In the source they are apart too: board.bm knows the rules, and never draws a thing."
+    Game "shadyblocks.bas", "", "'  src/types.bi", "'  src/settings.bm"
+    Game "board.bm", "", "'The rules of the game", "'finally ScoreLine"
+    Mark "src/board.bm": Mark "src/render.bm": Mark "src/look.bm"
+
+    Chapter "The main loop"
+    NewStep "Move a little, draw, repeat", VLOOP, 1
+    Say "Nothing really moves on a screen. The program changes the numbers a little, draws the whole picture again, from the sky to the score, and shows it. Then it does it again, 60 times a second."
+    Say "Watch a round in slow motion, and then faster, until your eyes see movement. The part being run lights up in the code."
+    Game "shadyblocks.bas", "NextShade =", "DO", "LOOP"
+    Game "render.bm", "SUB UpdateScreen", "DrawSky", "DrawEffects"
+
+    NewStep "The clock decides, not the screen", VTICKS, 1
+    Say "Some computers draw 60 pictures a second and some manage 20. If a block moved once per picture, the slow one would play a slower game: see the three screens at the left."
+    Say "So the game counts time in ticks. Before each picture, Advance looks at the clock and runs as many ticks as have gone by: one, three, or none. At the right, all three blocks land together. The slow one is only less smooth."
+    Game "states.bm", "SUB Advance", "Late = Late + Elapsed#(Before)", "LOOP"
+    Mark "Late = Late + Elapsed": Mark "DO WHILE Late": Mark "Tick"
+
+    NewStep "One thing at a time", VSTATES, 1
+    Say "Falling, merging, clearing a row: the game is always doing exactly one thing. State says which, and each one has its own short SUB that runs on every tick and decides when to go on to the next."
+    Say "The older version of the game had loops that waited inside other loops. With states nothing ever waits, so the sky, the sparks and the clock keep going whatever happens. They can even tick at different speeds."
+    Game "states.bm", "SUB Tick", "SELECT CASE State", "END SELECT"
+    Game "states.bm", "FUNCTION TicksPerSecond&", "SELECT CASE State", "END SELECT"
+
+    Chapter "The board"
+    NewStep "A table of 12 by 4", VTABLE, 1
+    Say "The whole city is a table with 12 rows and 4 columns. Each cell says if there is a block, and which shade it has, from 1 (the lightest) to 5. Row 1 is on the ground, because that's where piles start."
+    Say "This is all the game has to remember about the blocks that have landed. No positions, no pictures: those can always be worked out from here."
+    Game "types.bi", "", "TYPE BoardType", "END TYPE"
+    Game "types.bi", "", "DIM SHARED Board(", ""
+    Idea "Board(2, 3).State = True   'row 2, column 3:"
+    Idea "Board(2, 3).Shade = 4      'a dark block"
+
+    NewStep "From a cell to a place", VTABLE, 2
+    Say "Where is a cell on the screen? Columns go right in steps of 151, which is the width of a block and 1 of space. Rows go up in steps of 65, starting from the ground at 800."
+    Say "Rows are subtracted because on a screen y grows downwards, while cities grow upwards. Two tiny functions, and nobody else in the program needs to know those numbers."
+    Game "board.bm", "", "FUNCTION RowY&", "END FUNCTION"
+    Game "board.bm", "", "FUNCTION ColumnX&", "END FUNCTION"
+    Mark "RowY& = 800": Mark "ColumnX& = "
+
+    NewStep "And from a place to a cell", VTABLE, 3
+    Say "The falling block isn't in the table. It has a height, Y, that changes little by little. To know what is around it, the game asks the opposite question: which row is this height in?"
+    Say "It tries the rows from the top one down, and stops at the first one that the block hasn't passed yet. The answer changes only when the block gets past a line."
+    Game "board.bm", "", "FUNCTION RowAt&", "END FUNCTION"
+    Mark "FOR Row = Rows": Mark "IF ThisY <= RowY&(Row)"
+
+    Chapter "Falling"
+    NewStep "A new block", VFALL, 1
+    Say "RND gives a number from 0 to almost 1. Times 3 it goes from 0 to almost 3; INT throws the decimals away, and + 1 makes it 1, 2 or 3. New blocks are never darker than that: 4 and 5 have to be earned by merging."
+    Say "The game always picks one block ahead. The one you were shown as NEXT starts to fall, and another takes its place. The column is random as well, just above the board."
+    Game "board.bm", "", "FUNCTION RandomInt&", "END FUNCTION"
+    Game "board.bm", "", "SUB StartBlock", "END SUB"
+    Mark "RandomInt& = INT": Mark "CurrentShade = NextShade": Mark "NextShade = RandomInt": Mark "CurrentColumn = RandomInt"
+
+    NewStep "Keep the change", VFALL, 2
+    Say "In every tick the block goes down by FallSpeed. But Y is a whole number and the speed often isn't, like 5.75 at level 2. Rounding it down every time would lose a lot: that level would feel just like the one before."
+    Say "So the decimals that weren't used are kept in FallPart and added the next time. Now and then they are worth one more pixel, and in the end not one is missing. Try other speeds."
+    Game "states.bm", "SUB MoveBlock", "Distance = INT(FallSpeed + FallPart)", "FallPart ="
+    Game "states.bm", "SUB MoveBlock", "Result = StepBlock&(Distance)", ""
+
+    NewStep "Never skip a row", VFALL, 3
+    Say "A dropped block falls 64 at a time, about a whole row. With such long steps it can jump over the line where it should have stopped, and end up inside the pile: see the left side."
+    Say "So StepBlock doesn't always go all the way. If the step would take the block into another row, it stops exactly at the line first, and is said to be aligned. Only then does the game ask if there is something below."
+    Game "board.bm", "FUNCTION StepBlock&", "IF AlignedWithRow AND BlockIsResting&", "END IF"
+    Mark "RowAt&(Y + Distance) <> RowAt&(Y)": Mark "Y = RowY&(RowAt&(Y))": Mark "AlignedWithRow = True"
+
+    NewStep "Landing", VFALL, 4
+    Say "Is there something under the block? Either the ground, if this is row 1, or a block in the cell below. One look at the table is enough, and the shape of the pile doesn't matter."
+    Say "If so, the block stops being a falling thing and becomes one more cell: its shade is written in the table. The player gets 2 points just for that."
+    Game "board.bm", "", "FUNCTION BlockIsResting&", "END FUNCTION"
+    Game "board.bm", "FUNCTION StepBlock&", "LevelBlocks = LevelBlocks + 1", "StepBlock& = BLOCKLANDED"
+    Mark "BlockIsResting& = ": Mark "Board(CurrentRow, CurrentColumn)"
+
+    Chapter "Moving"
+    NewStep "Sideways, if there is room", VMOVE, 1
+    Say "Changing columns is adding or subtracting 1. But first there are three questions: is the block still falling, is there a column on that side, and is that cell empty? One no, and nothing happens."
+    Say "It is a question to the table, not to the picture. The third one is why you can't go through a pile that is taller than your block. Try it with A and D."
+    Game "board.bm", "", "FUNCTION MoveSideways&", "END FUNCTION"
+    Game "board.bm", "", "FUNCTION CanMoveSideways&", "END FUNCTION"
+
+    NewStep "Keys that wait their turn", VMOVE, 2
+    Say "Good players press the next key while the last block is still merging. An older version ignored those keys, and it felt as if the game wasn't listening."
+    Say "Now the last one is kept in PendingKey, and the next block obeys it as soon as it appears. Down is left out on purpose: it is held to drop a block, and would drop the next one too."
+    Game "input.bm", "", "FUNCTION GameKey$", "END FUNCTION"
+    Game "input.bm", "SUB KeepLastKey", "DO", "LOOP UNTIL"
+
+    NewStep "A finger is a mouse", VMOVE, 3
+    Say "On a phone there are no arrows. Press anywhere and slide: each 96 units are worth one column. When the block moves, the starting point moves along by the same amount, so you can go on or turn back without lifting the finger."
+    Say "Hold still for 15 ticks instead, and the block speeds up. The finger on the picture is automatic, but you can press and drag it yourself."
+    Game "input.bm", "SUB FollowPointer", "DO WHILE PointerX - SwipeX", "'that turning back"
+    Game "types.bi", "", "CONST HoldTicks", "CONST StillRange"
+    Mark "PointerX - SwipeX >= SwipeStep": Mark "SwipeX = SwipeX + SwipeStep"
+
+    Chapter "Merging"
+    NewStep "Two become one", VMERGE, 1
+    Say "When a block lands, the game compares it with the one below. If the shades are the same, the upper cell is emptied, and the lower one goes one shade up."
+    Say "The merged block then counts as the current one, one row lower. That small detail is what makes the next step possible."
+    Game "board.bm", "", "FUNCTION CanMerge&", "END FUNCTION"
+    Game "board.bm", "", "SUB MergeDown", "END SUB"
+
+    NewStep "Chains", VMERGE, 2
+    Say "After a merge, the same question is asked again: does it match the one below now? A pile that gets darker one by one towards the ground falls like dominoes with a single block."
+    Say "The second merge is worth double, and the third triple. This little rule changes how people play: instead of merging whatever they can, they build stairs of shades and wait."
+    Game "states.bm", "", "SUB TickMerge", "END SUB"
+    Game "board.bm", "", "SUB ScoreMerge", "END SUB"
+    Mark "StartMerge": Mark "* Times&(MergeChain)": Mark "MergeChain = MergeChain + 1"
+
+    NewStep "The darkest stay", VMERGE, 3
+    Say "Two blocks of shade 5 don't merge: there is nothing darker to become. So merging alone can't save you. The dark ones pile up at the bottom until you do something else about them."
+    Say "That something else is the row, in the next chapter. Two simple rules that need each other make a better game than a complicated one."
+    Game "board.bm", "", "FUNCTION CanMerge&", "END FUNCTION"
+    Game "types.bi", "", "CONST DARKEST", ""
+    Mark "CurrentShade = DARKEST": Mark "CONST DARKEST"
+
+    Chapter "Rows"
+    NewStep "Four of a kind", VROWS, 1
+    Say "When there is nothing left to merge, the game looks for a full row. It goes up from the ground and counts, in each row, how many blocks have the shade of the first one. If all four do, that's it."
+    Say "Checking the whole table after every block may look lazy, but it's 48 cells at most. For a computer that is nothing, and code this simple is hard to get wrong."
+    Game "board.bm", "", "FUNCTION FullLine&", "END FUNCTION"
+
+    NewStep "Everything comes down", VROWS, 2
+    Say "To remove a row, each cell above it takes what is in the cell over it, from the bottom up. The top row becomes empty. The order matters: from the top down, the same row would be copied all the way."
+    Say "Look at the third column: two blocks of the same shade end up together, and they don't merge. Only the block that you dropped can do that."
+    Game "board.bm", "", "SUB RemoveLine", "END SUB"
+    Mark "FOR Row = FirstRow": Mark "Board(Row, Column).State = Board(Row + 1": Mark "Board(Row, Column).Shade = Board(Row + 1"
+
+    Chapter "Points and levels"
+    NewStep "What a chain is worth", VPOINTS, 1
+    Say "A merge gives 2 points for each shade of the blocks, times its place in the chain. Starting with light blocks makes a longer chain, and the last merges are the ones that pay."
+    Say "The longest chain, from 1 all the way to 5, is worth 60, and a row is worth 40. So both are worth going for, and which one is better depends on the board."
+    Game "board.bm", "", "SUB ScoreMerge", "END SUB"
+    Game "board.bm", "", "FUNCTION Times&", "END FUNCTION"
+    Game "types.bi", "", "MergePoints AS LONG", "LinePoints AS LONG"
+
+    NewStep "Faster and faster", VPOINTS, 2
+    Say "Every 60 blocks or 10 rows the level goes up, and blocks fall faster. The percentage is always of the first speed, not of the last one, so it goes up in a straight line. A curve would soon be impossible."
+    Say "No speed goes above 30, about half a row in each tick. Move the slider to compare the modes. Fill never gets faster."
+    Game "board.bm", "", "FUNCTION LevelUp&", "END FUNCTION"
+    Game "board.bm", "", "FUNCTION LevelSpeed!", "END FUNCTION"
+    Mark "LevelBlocks < LevelUpBlocks": Mark "Speed = Modes(GameMode).Speed": Mark "MaxSpeed"
+
+    NewStep "A mode is a row in a table", VPOINTS, 3
+    Say "Zen, Normal, Flash and Fill are the same game with other numbers. There is no 'if this is Flash' anywhere: the code asks the table for a speed, a song or some points, whatever the mode is."
+    Say "Look at Fill, the last one: merges and rows are worth less than nothing, and each block is worth 5. The same rules, with other prices, and it became the opposite game."
+    Game "modes.bm", "", "SUB SetupModes", "END SUB"
+    Game "types.bi", "", "TYPE ModeType", "END TYPE"
+
+    Chapter "The end"
+    NewStep "Danger", VDANGER, 1
+    Say "If any pile has a block in row 11, there is one row left. The game looks at it after every landing and every merge, and changes the mood: a warning, a red glow, and another song."
+    Say "The first block brings the danger, and the second one takes it away with a chain. InDanger is there so that the alarm rings only once, and not on every block."
+    Game "board.bm", "", "FUNCTION BoardInDanger&", "END FUNCTION"
+    Game "states.bm", "SUB CheckDanger", "IF BoardInDanger& THEN", "END IF"
+    Mark "Board(Rows - 1, Column).State": Mark "InDanger = "
+
+    NewStep "One last chance", VDANGER, 2
+    Say "A block that lands in row 12 ends the game... unless it has the shade of the one below. Then it merges, the pile gets lower, and you are still in. The best moments of a game are the ones that nearly were the last."
+    Say "The rule needs just one more comparison. It also means that a block landing in the top row is always resting on row 11, so there is always something to compare with."
+    Game "board.bm", "FUNCTION StepBlock&", "StepBlock& = BLOCKLANDED", "END FUNCTION"
+    Game "states.bm", "SUB MoveBlock", "IF Result = BLOCKTOPPEDOUT THEN", "END IF"
+    Mark "IF CurrentRow = Rows AND": Mark "GameOver = True"
+
+    NewStep "All the rules, and no looks", VGAME, 3
+    Say "A table, a block that falls, merges, rows, points, levels and an end. It's a complete game already, and you can play it: A and D move, S drops. This is how the program sees it."
+    Say "It works, but it doesn't make you feel anything. Remember these numbers: from now on they don't change at all. We'll only change how they are shown."
+    Idea "'a turn:"
+    Idea "StartBlock"
+    Idea "DO"
+    Idea "    'MoveSideways& when asked to"
+    Idea "LOOP WHILE StepBlock&(Distance) = BLOCKFALLING"
+    Idea ""
+    Idea "DO WHILE CanMerge&"
+    Idea "    ScoreMerge"
+    Idea "    MergeDown"
+    Idea "LOOP"
+    Idea ""
+    Idea "DO WHILE FullLine& > 0"
+    Idea "    ScoreLine"
+    Idea "    RemoveLine FullLine&"
+    Idea "LOOP"
+
+    'Part 2 ---------------------------------------------------------------
+    Chapter "A canvas of any size"
+    LooksChapter = TotalChapters
+    NewStep "Units, not pixels", VCANVAS, 1
+    Say "The game imagines a canvas of 640 by 1040 units, and everything has its place there. The window can be any size: Zoom says how many pixels a unit is, and Px& turns one into the other."
+    Say "Nothing is stretched. Each shape is drawn at its final size, so it's always sharp. Compare the two blocks at the bottom: one was drawn small and enlarged, the other was drawn large."
+    Game "look.bm", "", "FUNCTION Px&", "END FUNCTION"
+    Game "types.bi", "", "'Everything is placed on a canvas", "CONST CardWidth"
+    Game "look.bm", "", "SUB FillBox", "END SUB"
+    Mark "Px& = INT": Mark "Zoom": Mark "CONST CanvasWidth"
+
+    Chapter "Colors"
+    NewStep "Ten colors make a city", VTHEME, 1
+    Say "A theme is just ten colors: five for the blocks, from light to dark, two for the sky at sunset, two for the sky at night, and one for the sun. All the rest of the picture comes out of them."
+    Say "They are in DATA lines, and changing themes is reading other lines and drawing the pictures again. Click one to see it."
+    Game "shadyblocks.bas", "", "'Colors of each theme", "DATA 74,48"
+    Game "look.bm", "SUB ApplyTheme", "FOR i = 1 TO ThemeColors", "NEXT i"
+
+    NewStep "Between two colors", VTHEME, 2
+    Say "A color is three numbers: red, green and blue. To get one that is part of the way between two others, go that part of the way in each number. Amount 0 is the first color, and 1 is the second."
+    Say "This small function does a lot of work: the sky from top to bottom, the sunset that becomes night, the buildings in the haze, and a block that gets darker as it merges."
+    Game "look.bm", "", "FUNCTION Mix~&", "END FUNCTION"
+    Mark "R = INT": Mark "G = INT": Mark "B = INT"
+
+    Chapter "Round corners"
+    NewStep "A box, line by line", VROUND, 1
+    Say "BASIC can draw boxes, but with sharp corners. For a round one, the first lines have to start a bit further in. How much? A corner is a quarter of a circle, and the circle answers: that's the SQR."
+    Say "The same distance works for the four corners. When they are done, one ordinary box fills all that is left in the middle. Change the radius to see it."
+    Game "look.bm", "SUB RoundBox", "FOR i = 0 TO R - 1", "IF Y2 - R"
+    Mark "Up = R - i": Mark "Exact = R - SQR": Mark "LINE (X1 + Inset, "
+
+    NewStep "Smooth edges", VROUND, 2
+    Say "The circle doesn't care about pixels: it may cover 30% of one. Painting it or not, the edge looks like a staircase. So that pixel gets the color with 30% of its opacity, and from afar the eye sees a curve."
+    Say "Exact has decimals, and the part of the pixel that is covered is Inset - Exact. Every round thing in the game, from the sun to the windows, is made with this SUB."
+    Game "look.bm", "SUB RoundBox", "FOR i = 0 TO R - 1", "LINE (X2 - Inset + 1, Y2 - i)"
+    Mark "Inset = INT": Mark "Edge = Fade~&": Mark ", Edge, BF"
+
+    Chapter "A block"
+    NewStep "A piece of a building", VBLOCK, 1
+    Say "Shades of a color are hard to tell apart, above all at the edges of the screen or for people who see colors differently. So each block also has five windows, and the darker the shade, the more of them are lit."
+    Say "It is a round box, a lighter line at the top, a darker one at the bottom, and the windows. A glow behind the lit ones does the rest. On light blocks it's a dark frame, as a glow wouldn't be seen."
+    Game "look.bm", "SUB DrawWindows", "RoundBox Left + 10, Top + 5", "NEXT i"
+
+    NewStep "Draw once, stamp many times", VBLOCK, 2
+    Say "Up to 13 shapes in each block and 48 blocks would be a lot to draw 60 times a second. So each shade is drawn only once, on a picture kept in memory, and _PUTIMAGE stamps copies of it wherever they are needed."
+    Say "The pictures are only made again if the theme changes. The menus and the end screen use the same trick, with BoxPicture&."
+    Game "look.bm", "SUB ApplyTheme", "FOR i = 1 TO DARKEST", "NEXT i"
+    Game "look.bm", "", "SUB ShowPicture", "END SUB"
+    Mark "BlockPicture(i) = _NEWIMAGE": Mark "_PUTIMAGE"
+
+    Chapter "The sky"
+    NewStep "130 strips", VSKY, 1
+    Say "The sky goes from one color to another. Mix~& makes the ones in between: a strip for each, from the top to the ground. With a few strips you can count them, with 130 you can't."
+    Say "The amount isn't quite a straight line. Half of it is Part * Part, which starts slowly, so the dark color lasts longer at the top and the light gathers near the horizon, as in a real sunset."
+    Game "look.bm", "SUB PaintSky", "High = Mix~&", "NEXT i"
+    Mark "Part = i": Mark "FillBox 0, i * 8"
+
+    NewStep "Random, but always the same", VSKY, 2
+    Say "Stars should be anywhere, but they have to stay there. With RND they would jump every time the sky is painted: see the right side. The left side uses Scatter!, which always gives the same number for the same n."
+    Say "It takes a sine, makes it huge, and keeps only the decimals, which look random. The rules also depend on RND, and pictures should never change which block comes next."
+    Game "look.bm", "", "FUNCTION Scatter!", "END FUNCTION"
+    Game "look.bm", "SUB PaintSky", "FOR i = 1 TO 90", "NEXT i"
+
+    NewStep "The sun, the moon and the clouds", VSKY, 3
+    Say "Everything here follows one number, Dark, from 0 (sunset) to 1 (night). The sun is a disc with five see-through ones around it, and goes down by up to 460 units. The moon comes up when Dark gets past 0.45."
+    Say "Clouds are round boxes, and stars fade in. No animation is stored anywhere: each picture of the sky is made from that number alone. Drag it back and forth."
+    Game "look.bm", "SUB PaintSky", "SunY = 640", "END IF"
+    Mark "SunY = 640": Mark "IF Dark > .45": Mark "MoonY = 520"
+
+    NewStep "A city out of numbers", VSKY, 4
+    Say "Each building is a box with a height from Scatter!, and some get an antenna. Two rows of them, the far one paler, are enough for the eye to see distance."
+    Say "Every window has its own fixed number, and is lit when that number is below a limit that rises as it gets dark. So they light up one by one, always in the same order, and nobody has to remember which are on."
+    Game "look.bm", "SUB PaintCity", "Wide = CanvasWidth / Buildings", "NEXT i"
+    Mark "High = Tallest": Mark "IF Scatter!(Seed * 7 + n)": Mark "IF Scatter!(Seed + i + 40)"
+
+    NewStep "Night falls as you play", VSKY, 5
+    Say "The sky tells how far you have gone: it is sunset at the first block, and night at block 120. Night goes 3% of the way to its target in each picture, so it never jumps, even when a new game begins."
+    Say "Painting a sky takes hundreds of boxes, so it is kept as a picture, and only painted again when it has changed by 1/64. The rest of the time it is just stamped."
+    Game "look.bm", "SUB DrawSky", "Target = BlocksLanded / NightBlocks", "IF Target > 1"
+    Game "look.bm", "SUB DrawSky", "Night = Night +", "_PUTIMAGE"
+    Mark "Night = Night +": Mark "IF Level <> SkyLevel"
+
+    Chapter "One thing over another"
+    NewStep "The order is the picture", VLAYERS, 1
+    Say "The picture is painted like on canvas: what comes later covers what was there. The sky first, a dark panel for the board, the blocks, the score, and the sparks over everything."
+    Say "There is one trick. New blocks should come from behind the top bar, so a piece of the sky is painted again above the board, over the blocks. Cheaper than cutting a block in half."
+    Game "render.bm", "SUB UpdateScreen", "DrawSky", "DrawEffects"
+
+    Chapter "Movement"
+    NewStep "Sliding, not jumping", VMOTION, 1
+    Say "In the table a block changes columns at once. On the screen, ShownX follows it: in each picture it goes 45% of the distance that is left. It starts fast, slows down, and never overshoots."
+    Say "Value = Value + (Target - Value) * a bit. You will find this line all over the game, for the night, the score and this. The rules don't wait for it: they already have the block in the new column."
+    Game "render.bm", "SUB DrawFalling", "Left = BoardLeft", "ShownX = ShownX"
+    Mark "ShownX = ShownX +"
+
+    NewStep "Something heavy has landed", VMOTION, 2
+    Say "For 0.14 seconds after landing, a block is drawn up to 9 units shorter, with its feet on the ground. SIN from 0 to pi goes from nothing to all and back to nothing, just what a bounce needs."
+    Say "You will hardly see it, but you would miss it: without it, blocks seem to be made of paper. Here it's in slow motion."
+    Game "render.bm", "SUB DrawBlocks", "IF LandedAt > 0 THEN", "END IF"
+    Game "render.bm", "SUB DrawBlocks", "IF LandedAt > 0 AND Row = LandedRow", "ELSE"
+    Mark "Squash = 9 * SIN": Mark "StretchPicture"
+
+    NewStep "Where will it land?", VMOTION, 3
+    Say "A faint beam goes from the block to the place where it will stop. To find it, the game goes up its column, and each block it finds moves the ground to the row above."
+    Say "A dropped block also leaves a trail: six boxes, each more see-through than the one before. A drop is over in a blink, and the trail tells your eyes where it came from."
+    Game "render.bm", "SUB DrawFalling", "'A beam of light", "END IF"
+    Mark "IF Board(i, CurrentColumn).State": Mark "FillBox Left + 4": Mark "FillBox ShownX + 10"
+
+    NewStep "Two blocks sink into one", VMOTION, 4
+    Say "While two blocks merge, a single box is drawn over both. It starts as tall as two blocks and ends as tall as one, its color goes from one shade to the next, and halfway through another window lights up."
+    Say "Done * Done * (3 - 2 * Done) turns a steady movement into one that starts and ends gently. Drag the slider to take it apart."
+    Game "render.bm", "SUB DrawMerge", "Done = StateTicks", "DrawWindows"
+    Mark "Height = ": Mark "IF Done > .5": Mark "Mix~&"
+
+    NewStep "A row turns into light", VMOTION, 5
+    Say "When a row is cleared, a warm light covers it, brightest in the middle (SIN again). At 40% of the time, the row starts to fold towards its middle, until it is a line and then nothing."
+    Say "All this is only show: when it's over, RemoveLine changes the table in an instant."
+    Game "render.bm", "SUB DrawClearing", "Done = StateTicks", "NEXT Column"
+    Game "render.bm", "SUB DrawClearing", "RoundBox BoardLeft", ""
+    Mark "IF Done > .4": Mark "SIN(Done"
+
+    NewStep "What was above comes down", VMOTION, 6
+    Say "The table has already changed: every block is in its new row. But for 0.16 seconds they are drawn higher than they are, first by one row and then by less and less. So it looks as if they came down."
+    Say "This is a good way to animate anything: let the rules jump to the end, and make the picture catch up. Nothing can go wrong in the middle, because there is no middle."
+    Game "effects.bm", "", "SUB SettleEffect", "END SUB"
+    Game "render.bm", "SUB DrawBlocks", "IF SettlingRow > 0 THEN", "END IF"
+    Game "render.bm", "SUB DrawBlocks", "IF SettlingRow > 0 AND", ""
+    Mark "Settling = 1 -": Mark "Settling * Settling"
+
+    NewStep "The bar that becomes a block", VMOTION, 7
+    Say "The line above the board has the color of the next block. When its turn comes, the line shrinks towards the column where the block will come out. It takes 15 ticks, an eighth of a second."
+    Say "It looks like decoration, but it tells you the color and the column before there is a block to see. Each side goes its own part of the way, StateTicks out of SpawnTicks."
+    Game "render.bm", "SUB DrawInfo", "Left = 0", "RoundBox BoardLeft + Left"
+    Mark "Left = ColumnX&": Mark "Right = Right -"
+
+    Chapter "Sparks and points"
+    NewStep "Tiny things that fall", VSPARKS, 1
+    Say "A spark is a small square with a position, a speed and some life left. It starts in a random direction, always upwards, and 420 units per second of gravity bring it down while it shrinks and fades."
+    Say "Speeds are per second here, and multiplied by the time that has passed, so sparks fly the same way on any computer. The arrows show the speeds."
+    Game "effects.bm", "SUB AddSparks", "FOR i = 1 TO HowMany", "NEXT i"
+    Game "effects.bm", "SUB DrawEffects", "Sparks(i).X = ", "Sparks(i).Life ="
+
+    NewStep "90 places are enough", VSPARKS, 2
+    Say "Sparks are born and die all the time, but nothing is created or thrown away: there are 90 places, and each new spark takes the next one, starting over after the last."
+    Say "If there are too many, the oldest are replaced, and no one notices. MOD makes the circle: 90 MOD 90 is 0, and + 1 takes us back to the first place."
+    Game "effects.bm", "SUB AddSparks", "NextSpark =", ""
+    Game "effects.bm", "", "SUB MergeEffect", "END SUB"
+    Game "effects.bm", "", "SUB LineEffect", "END SUB"
+    Mark "NextSpark =": Mark "8 + 6 * MergeChain": Mark ", 60, 380"
+
+    NewStep "Points that float away", VSPARKS, 3
+    Say "The points of a merge appear right where it happened, so nobody has to look at the score. They go up 60 units a second and live for one second."
+    Say "Their opacity is Life * 400, and anything above 255 counts as 255: so they stay solid for a while, and only fade at the end. A longer chain throws more sparks, and says how much it is worth."
+    Game "effects.bm", "", "SUB ShowPoints", "END SUB"
+    Game "effects.bm", "SUB DrawEffects", "Popups(i).Y = ", "WriteText PopupText(i), Popups(i).X,"
+    Mark "Popups(i).Life * 400": Mark "Links > 1"
+
+    Chapter "Score, menus and warnings"
+    NewStep "A score that counts up", VINFO, 1
+    Say "Score changes at once, and ShownScore goes 20% of the way to it in each picture. A big prize spins the numbers for longer, and feels bigger."
+    Say "That trick never quite arrives: 0.4 away, then 0.32, then 0.26... So when it's less than 0.6 away, it is simply made equal."
+    Game "render.bm", "SUB DrawInfo", "ShownScore = ShownScore", "WriteText TRIM$(INT(ShownScore"
+    Mark "ShownScore = ShownScore +": Mark "THEN ShownScore = Score"
+
+    NewStep "Menus are lists", VINFO, 2
+    Say "Each menu is a title and a few items added to a list. A single SUB draws whatever is in the list, and MenuItemAt& tells which item is under the mouse, so a new menu takes only a few lines."
+    Say "The blocks falling behind it are the game itself, playing with no one at the controls. Point at the items and click them: they work."
+    Game "states.bm", "", "SUB AddItem", "END SUB"
+    Game "states.bm", "SUB FillMenu", "MenuTitle = " + CHR$(34) + "Classic", "AddItem " + CHR$(34) + "Back"
+    Game "render.bm", "", "FUNCTION MenuItemY&", "END FUNCTION"
+    Game "input.bm", "FUNCTION MenuItemAt&", "FOR Item = 1 TO MenuSize", "NEXT Item"
+
+    NewStep "A warning that breathes", VINFO, 3
+    Say "24 strips of red, each fainter than the one above, make the glow. DangerPulse! goes from 0 to 1 and back, about once a second, and moves the glow and the sign together."
+    Say "SIN goes from -1 to 1. Half of it, plus a half, goes from 0 to 1, which is easier to use. That formula shows up wherever something has to breathe."
+    Game "render.bm", "", "SUB DrawDanger", "END SUB"
+    Game "render.bm", "", "FUNCTION DangerPulse!", "END FUNCTION"
+    Mark "DangerPulse! = ": Mark "(24 - i)"
+
+    NewStep "The end, gently", VINFO, 4
+    Say "Even losing should look good. The screen gets darker, and a card with the result slides up from below. Away goes from 1 to 0 in 13 ticks, and multiplied by itself it makes the card slow down as it arrives."
+    Say "Sky scraped! That is what the player reads instead of game over."
+    Game "render.bm", "SUB DrawEndScreen", "IF StateTicks <= EndScreenSteps", "ShowPicture CardPicture"
+    Mark "Top = 270 + 800": Mark "Away = 1"
+
+    Chapter "Sound"
+    NewStep "Darker is higher", VSOUND, 1
+    Say "Each merge has its own note, chosen by the shade: a chain climbs a scale, and the player hears how well it's going. The other sounds were tuned to go with the songs."
+    Say "The thud of a landing block is one of three, at random. Hearing exactly the same sound hundreds of times gets tiring, and small differences are enough to avoid it. Click to listen."
+    Game "audio.bm", "", "SUB PlaySound", "END SUB"
+    Game "audio.bm", "", "SUB PlayDrop", "END SUB"
+    Game "states.bm", "SUB StartMerge", "PlaySound MergeSound", ""
+    Mark "_SNDPLAYCOPY": Mark "MergeSound(CurrentShade)": Mark "RandomInt&(3)"
+
+    NewStep "A song for each mood", VSOUND, 2
+    Say "The song is one more number in the table of modes. When there is danger another one takes over, louder and more tense, until the pile gets lower."
+    Say "The menu is quieter than the game, since the same song also plays in Zen. Try them, and notice how they change what you feel about the same picture."
+    Game "audio.bm", "", "SUB PlayGameSong", "END SUB"
+    Game "audio.bm", "", "SUB PlaySong", "END SUB"
+    Game "types.bi", "", "CONST MENUVOLUME", ""
+
+    Chapter "Now it's yours"
+    NewStep "Play with the numbers", VPLAY, 1
+    Say "That was all of it: a table, a block that falls, a few rules, and a lot of small tricks to make it feel alive. Now change things, and play with A, D and S."
+    Say "Then try it in the source. Some ideas: a theme of your own (10 colors in a DATA line and a menu item), a mode with new prices, a sixth shade, or snow, which is only sparks that fall slowly."
+    Game "modes.bm", "SUB SetupModes", "SetMode NORMALMODE", ""
+    Game "types.bi", "", "'Going up a level", "CONST MaxSpeed"
+    Game "shadyblocks.bas", "", "Dusk:", "DATA 74,48"
+    Idea "'the game is at"
+    Idea "'github.com/FellippeHeitor/Shady-Blocks"
+END SUB
