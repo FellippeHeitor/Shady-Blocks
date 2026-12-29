@@ -6,7 +6,7 @@ Updated 2026-12-28. The real game runs in the browser with touch controls, and h
 
 | Branch | What | Pushed |
 |---|---|---|
-| `master` | 1.1.1, tagged `v1.1.1` | yes |
+| `master` | 2.0, tagged `v2.0` (1.1.1 is `v1.1.1`) | yes |
 | `v2-trial` | the QBJS trial | yes |
 | `v2` | 2.0: one main loop, browser version in `web/`, touch controls | yes |
 
@@ -38,7 +38,7 @@ The app, the files and the downloads have the new name and a new icon. `shades.d
 
 The repository is now `FellippeHeitor/Shady-Blocks`; the old address forwards to it, so don't create a new `Cloned-Shades`. The local folder keeps its name. A test build of all four packages passed on 2026-12-28.
 
-Next: the release.
+Released as 2.0 on 2026-12-28.
 
 ## Decided by Fellippe
 

@@ -29,7 +29,7 @@ async function build(out, qbjs) {
     for (const f of ["index.html", "platform.js", "icon.png"]) fs.copyFileSync(path.join(__dirname, f), path.join(out, f));
     for (const f of ["LICENSE", "credits.txt"]) fs.copyFileSync(path.join(ROOT, f), path.join(out, f));
     fs.writeFileSync(path.join(out, "program.js"), "async function __qbjs_run() {\n" + js + "\n}\n");
-    fs.cpSync(path.join(ROOT, "assets"), path.join(out, "assets"), { recursive: true, filter: f => !/\.ico$|bg\.png$|icon\.png$/.test(f) });
+    fs.cpSync(path.join(ROOT, "assets"), path.join(out, "assets"), { recursive: true, filter: f => !/\.ico$|icon\.png$/.test(f) });
 }
 
 const [out, qbjs] = process.argv.slice(2);

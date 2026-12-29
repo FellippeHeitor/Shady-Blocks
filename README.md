@@ -2,7 +2,7 @@
 
 *A skyline puzzle.* Stack city blocks while the sun sets, merge the ones that match, and don't let them reach the sky.
 
-![The menu, a game at sunset and the same game at night](docs/screenshot.png)
+![The menu, a game at sunset and the same game at night](https://raw.githubusercontent.com/FellippeHeitor/Shady-Blocks/master/docs/screenshot.png)
 
 Written in [QB64](https://www.qb64phoenix.com/), for Windows, macOS, Linux and the browser. It began as *Cloned Shades*, a clone of *Shades* by UOVO for iOS.
 

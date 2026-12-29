@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0 (unreleased)
+## 2.0
 
 - New name: Shady Blocks, a skyline puzzle. The program, the macOS app and the downloads are renamed too, and there is a new icon.
 - A completely new look. Blocks are pieces of buildings at dusk: the darker the shade, the more windows are lit. The sun goes down as you play, and it is night after 120 blocks.
