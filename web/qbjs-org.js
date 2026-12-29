@@ -14,7 +14,7 @@ if (!window.ShadesPage) {
     page.id = "shades-page";
     page.style.cssText = "position: fixed; inset: 0; z-index: 999; background: #222;";
     // The songs are played while they download, from the commit that added them
-    const SONGS = "https://raw.githubusercontent.com/FellippeHeitor/Cloned-Shades/ac0f2e4b286b95804225e145bc7d19d5e852d4b0/";
+    const SONGS = "https://raw.githubusercontent.com/FellippeHeitor/Shady-Blocks/ac0f2e4b286b95804225e145bc7d19d5e852d4b0/";
     const open = QB.func__SndOpen;
     QB.func__SndOpen = name => open.call(QB, /\/music\//.test(name) ? SONGS + name : name);
     // The game starts by itself there, but browsers only allow sound after a tap

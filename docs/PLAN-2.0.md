@@ -24,7 +24,7 @@ Run them after every change, from the repository folder. The first two can run a
 
 ## 3. Playing it on a phone
 
-`web/project.sh` packs `web/shadyblocks-web.zip`. Commit and push it, then open `https://qbjs.org/?mode=auto&src=https://raw.githubusercontent.com/FellippeHeitor/Cloned-Shades/<full commit hash>/web/shadyblocks-web.zip`. Use the full hash: GitHub can serve an old file for a few minutes when the link uses a branch name.
+`web/project.sh` packs `web/shadyblocks-web.zip`. Commit and push it, then open `https://qbjs.org/?mode=auto&src=https://raw.githubusercontent.com/FellippeHeitor/Shady-Blocks/<full commit hash>/web/shadyblocks-web.zip`. Use the full hash: GitHub can serve an old file for a few minutes when the link uses a branch name.
 
 ## 4. The new game design
 
@@ -36,7 +36,9 @@ Done, to be tuned by playing:
 
 The app, the files and the downloads have the new name and a new icon. `shades.dat` keeps its name, so old saves work.
 
-Next: tuning, then renaming the repository, and the release.
+The repository is now `FellippeHeitor/Shady-Blocks`; the old address forwards to it, so don't create a new `Cloned-Shades`. The local folder keeps its name. A test build of all four packages passed on 2026-12-28.
+
+Next: tuning, then the release.
 
 ## Decided by Fellippe
 
@@ -44,7 +46,7 @@ Next: tuning, then renaming the repository, and the release.
 - Fill mode ends when a column reaches the top, with points for how full the board is, and no "YOU WIN!" (done: 10 points for each cell).
 - The trial's sound works on his phone: Safari, iOS 27.
 
-- The new name is Shady Blocks, with the subtitle "a skyline puzzle". Only the repository still has the old one.
+- The new name is Shady Blocks, with the subtitle "a skyline puzzle". Everything has it now.
 
 - He likes Crowd Hammer (Normal) best, and had little feeling for the other songs and the effects. They were replaced to match it: dark, earthy, A or E minor. `tools/make_sounds.js` makes the effects. He likes the new ones.
 - The end screen says "Sky scraped!".

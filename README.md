@@ -25,7 +25,7 @@ Choose where each falling block lands.
 
 ## Installing
 
-Download the file for your system from the [releases page](https://github.com/FellippeHeitor/Cloned-Shades/releases) and unpack it. There is nothing to install.
+Download the file for your system from the [releases page](https://github.com/FellippeHeitor/Shady-Blocks/releases) and unpack it. There is nothing to install.
 
 - **Windows:** open `shadyblocks.exe`. If SmartScreen appears, choose *More info*, then *Run anyway*.
 - **macOS:** move *Shady Blocks* to your Applications folder. The first time, macOS will refuse to open it: go to *System Settings > Privacy & Security* and choose *Open Anyway*.
@@ -59,7 +59,7 @@ The same code also runs in the browser: see [web/README.md](web/README.md).
 ## More
 
 - [CHANGELOG.md](CHANGELOG.md): what changed in each version
-- [docs/RETROSPECTIVE.md](https://github.com/FellippeHeitor/Cloned-Shades/blob/master/docs/RETROSPECTIVE.md): a critical look back at how 1.0 was made
+- [docs/RETROSPECTIVE.md](https://github.com/FellippeHeitor/Shady-Blocks/blob/master/docs/RETROSPECTIVE.md): a critical look back at how 1.0 was made
 - [credits.txt](credits.txt): music and fonts
 
 ## Licence
