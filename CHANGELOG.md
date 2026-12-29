@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Swiping down drops the block again, with the mouse or a finger. Holding still to speed it up works as before.
 - Fixed: the game could not be paused while blocks merged or a row was cleared. Resuming carries on from the same point.
 
 ## 2.0

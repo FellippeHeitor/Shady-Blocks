@@ -47,19 +47,20 @@ SUB DefineExcerpts
     Src "CONST HoldTicks = 15 'holding still this long speeds up the block"
     Src "CONST HoldSpeed = 30 'per tick"
     Src "CONST SwipeStep = 96 'for each column"
+    Src "CONST DropStep = 96 'sliding down this far drops the block"
     Src "CONST StillRange = 16 'moving more than this is a swipe"
-    SrcAt "types.bi", 46
+    SrcAt "types.bi", 47
     Src "CONST MENUVOLUME = .2, GAMEVOLUME = .3, DANGERVOLUME = .45"
-    SrcAt "types.bi", 61
+    SrcAt "types.bi", 62
     Src "'Going up a level, which makes blocks fall faster"
     Src "CONST LevelUpBlocks = 60, LevelUpLines = 10"
     Src "CONST MaxSpeed = 30"
-    SrcAt "types.bi", 74
+    SrcAt "types.bi", 75
     Src "TYPE BoardType"
     Src "    State AS LONG 'True if there is a block"
     Src "    Shade AS LONG"
     Src "END TYPE"
-    SrcAt "types.bi", 79
+    SrcAt "types.bi", 80
     Src "TYPE ModeType"
     Src "    Speed AS LONG 'how much a block falls per tick at level 1"
     Src "    SpeedUp AS LONG 'percent of Speed added by each level"
@@ -72,7 +73,7 @@ SUB DefineExcerpts
     Src "    LinePoints AS LONG"
     Src "    FillPoints AS LONG 'at the end, for each cell with a block"
     Src "END TYPE"
-    SrcAt "types.bi", 108
+    SrcAt "types.bi", 109
     Src "DIM SHARED Board(1 TO 12, 1 TO 4) AS BoardType"
     SrcAt "board.bm", 1
     Src "'The rules of the game. Nothing here draws, plays sounds or reads the keyboard, so"
@@ -708,29 +709,31 @@ SUB DefineExcerpts
     Src "    IF PendingKey = " + CHR$(34) + "" + CHR$(34) + " THEN GameKey$ = INKEY$ ELSE GameKey$ = PendingKey"
     Src "    PendingKey = " + CHR$(34) + "" + CHR$(34) + ""
     Src "END FUNCTION"
-    SrcAt "input.bm", 92
+    SrcAt "input.bm", 99
     Src "SUB FollowPointer"
-    SrcAt "input.bm", 100
+    SrcAt "input.bm", 116
     Src "    DO WHILE PointerX - SwipeX >= SwipeStep"
     Src "        IF MoveSideways&(1) = False THEN EXIT DO"
     Src "        SwipeX = SwipeX + SwipeStep"
+    Src "        SwipeY = PointerY"
     Src "    LOOP"
     Src "    DO WHILE SwipeX - PointerX >= SwipeStep"
     Src "        IF MoveSideways&(-1) = False THEN EXIT DO"
     Src "        SwipeX = SwipeX - SwipeStep"
+    Src "        SwipeY = PointerY"
     Src "    LOOP"
     Src "    'Where the block can't go any further the starting point stays with the finger, so"
     Src "    'that turning back takes a single step"
-    SrcAt "input.bm", 172
+    SrcAt "input.bm", 198
     Src "SUB KeepLastKey"
-    SrcAt "input.bm", 178
+    SrcAt "input.bm", 204
     Src "    DO"
     Src "        k = INKEY$"
     Src "        IF k = ArrowKey$(" + CHR$(34) + "K" + CHR$(34) + ") OR k = ArrowKey$(" + CHR$(34) + "M" + CHR$(34) + ") OR k = CHR$(27) THEN PendingKey = k"
     Src "    LOOP UNTIL k = " + CHR$(34) + "" + CHR$(34) + ""
-    SrcAt "input.bm", 184
+    SrcAt "input.bm", 210
     Src "FUNCTION MenuItemAt& (WindowX AS LONG, WindowY AS LONG)"
-    SrcAt "input.bm", 190
+    SrcAt "input.bm", 216
     Src "    FOR Item = 1 TO MenuSize"
     Src "        IF WindowY / Zoom >= MenuItemY&(Item) AND WindowY / Zoom < MenuItemY&(Item) + MenuItemHeight THEN"
     Src "            IF MenuAvailable(Item) THEN MenuItemAt& = Item"

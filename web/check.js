@@ -49,6 +49,12 @@ async function openPage(name, width, height, mobile) {
         // Waits for a condition inside the program, and tells if it came true
         until: async (code, ms = 4000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(20)) if (await run(`window.__in ? __in(${JSON.stringify(code)}) : false`)) return true; return false; },
         click: async (x, y) => { await mouse("mouseMoved", x, y); await wait(80); await mouse("mousePressed", x, y); await wait(80); await mouse("mouseReleased", x, y); await wait(80); },
+        // Slides with the button down through these points, in small steps
+        drag: async (...points) => {
+            let [x, y] = points[0]; await mouse("mouseMoved", x, y); await mouse("mousePressed", x, y);
+            for (const [toX, toY] of points.slice(1)) { for (let i = 1; i <= 8; i++) { await mouse("mouseMoved", x + (toX - x) * i / 8, y + (toY - y) * i / 8); await wait(10); } [x, y] = [toX, toY]; }
+            await mouse("mouseReleased", x, y);
+        },
         move: (x, y) => mouse("mouseMoved", x, y),
         touch: (type, x, y) => send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] }),
         key: async (k, code) => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: k, code: k, windowsVirtualKeyCode: code }); await wait(80); },
@@ -90,6 +96,8 @@ async function desktop() {
         await p.key("ArrowLeft", 37); const left = await p.inside("CurrentColumn"); await p.key("ArrowRight", 39); await p.key("ArrowRight", 39);
         report(left === 1 && await p.inside("CurrentColumn") === 3, "arrow keys move it", `column ${left}, then ${await p.inside("CurrentColumn")}`);
         const score = await p.inside("Score"); await p.key("ArrowDown", 40); report(await p.until("Score > " + score, 700), "Down drops it");
+        await p.until("State === " + S.FALLING + " && !BlockPut && Y < 100"); const dropped = await p.inside("BlocksLanded"); await p.drag([300, 300], [300, 420]);
+        report(await p.until("BlocksLanded > " + dropped, 700), "and so does swiping down with the mouse");
         // Pause
         await p.until("State === " + S.FALLING + " && !BlockPut && Y < 200"); await p.key("Escape", 27); await p.until("CurrentMenu === 5"); const yp = await p.inside("Y"); await wait(400);
         report(await p.inside("CurrentMenu") === 5 && await p.inside("Y") === yp && !(await played(p)).some(a => a.loop && !a.paused), "ESC pauses the game and the song"); await p.shot("pause");
@@ -160,6 +168,21 @@ async function swipes() {
         report(c.y - b.y < 40 && c.score === b.score, "phone: letting go slows it down", `moved ${c.y - b.y}`);
         await start(3); const before = (await at()).score; await down(240); await p.until("Score > " + before, 3000); await p.until("State === 4 && !BlockPut"); await wait(600); b = await at(); await up();
         report(b.score > before && b.y < 60, "phone: the next block waits for a new press", `y ${b.y}`);
+        // Down, in steps like slide
+        p.path = async (...points) => { let [x, y] = points[0]; await p.touch("touchStart", x, y); for (const [toX, toY] of points.slice(1)) { for (let i = 1; i <= 8; i++) { await p.touch("touchMove", x + (toX - x) * i / 8, y + (toY - y) * i / 8); await wait(12); } [x, y] = [toX, toY]; } };
+        const landed = () => p.inside("BlocksLanded");
+        await start(2); let n = await landed(); await p.path([200, 300], [205, 400]); report(await p.until("BlocksLanded > " + n, 700), "phone: swiping down drops the block");
+        await p.until("State === 4 && !BlockPut"); await p.path([205, 400], [205, 401]); await up(); await start(2);
+        n = await landed(); await p.path([200, 300], [205, 400]); await p.until("BlocksLanded > " + n, 700); await p.until("State === 4 && !BlockPut");
+        for (let y = 410; y <= 560; y += 15) { await p.touch("touchMove", 205, y); await wait(12); } await wait(500); b = await at(); await up();
+        report(b.y < 60 && await landed() === n + 1, "phone: but not the next one, until a new press", `y ${b.y}`);
+        await start(1); n = await landed(); await p.path([100, 300], [165, 305], [165, 400]); await wait(30); const turned = await p.inside("[CurrentColumn, FallSpeed].join()"); await up();
+        report(turned === "2,64", "phone: sideways and then down, without lifting the finger", turned);
+        await p.until("BlocksLanded > " + n); await start(1); await p.path([60, 300], [360, 375]); await wait(60); const slanted = await p.inside("[CurrentColumn, FallSpeed < 64].join()"); await up();
+        report(slanted === "4,true", "phone: a slanted swipe sideways doesn't drop it", slanted);
+        await start(1); await p.inside("{ const b = QB.arrayValue(Board, [1, 1]).value; b.State = -1; b.Shade = 1; } CurrentShade = 1; FallSpeed = 64; 0"); await p.until("State === " + S.MERGING);
+        await p.path([200, 300], [200, 400]); await up(); const merging = await p.inside("State"); await p.until("State === 4 && !BlockPut"); await wait(400); b = await at();
+        report(merging === S.MERGING && b.y < 60, "phone: a swipe down during a merge doesn't drop the next block", `y ${b.y}`);
         await start(2); await p.inside("sub_SetState(3); 0"); await down(100); await slide(100, 165, 50); await up(); await p.until("State === 4"); await wait(100);
         report((await at()).col === 3, "phone: a swipe while a block appears counts", "column " + (await at()).col);
         report(!p.errors.length, "no page errors while swiping", p.errors.length ? p.errors.join(" | ").slice(0, 500) : undefined);

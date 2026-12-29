@@ -21,7 +21,7 @@ Choose where each falling block lands.
 | Action | Keyboard | Mouse or finger |
 |---|---|---|
 | Move left or right | Left, Right | Press and slide sideways |
-| Drop | Down | Press and hold still to speed it up |
+| Drop | Down | Swipe down, or press and hold still to speed it up |
 | Menus | Up, Down, Enter | Point and click, or tap |
 | Pause | Esc | Button in the top right corner |
 

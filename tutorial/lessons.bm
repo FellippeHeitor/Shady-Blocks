@@ -101,7 +101,7 @@ SUB DefineSteps
 
     NewStep "A finger is a mouse", VMOVE, 3
     Say "On a phone there are no arrows. Press anywhere and slide: each 96 units are worth one column. When the block moves, the starting point moves along by the same amount, so you can go on or turn back without lifting the finger."
-    Say "Hold still for 15 ticks instead, and the block speeds up. The finger on the picture is automatic, but you can press and drag it yourself."
+    Say "Hold still for 15 ticks instead, and the block speeds up. Swipe down and it drops. The finger on the picture is automatic, but you can press and drag it yourself."
     Game "input.bm", "SUB FollowPointer", "DO WHILE PointerX - SwipeX", "'that turning back"
     Game "types.bi", "", "CONST HoldTicks", "CONST StillRange"
     Mark "PointerX - SwipeX >= SwipeStep": Mark "SwipeX = SwipeX + SwipeStep"

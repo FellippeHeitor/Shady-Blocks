@@ -17,10 +17,15 @@ SUB ReadPointer
     'Moves the falling block with the mouse or a finger. A press only sets the starting
     'point. Moving sideways from there is a swipe, which moves the block one column for
     'every SwipeStep. Holding still speeds up the block instead, until the release.
+    'Swiping down drops the block, and then nothing counts until a new press.
     'A tap on the button in the corner pauses the game.
     'Every event counts, so a quick swipe during an animation moves the next block.
     DIM i AS LONG
 
+    IF FallSpeed = BlockHeight THEN 'dropping: the rest is for the next block, as with keys
+        SavePointer
+        EXIT SUB
+    END IF
     FOR i = 1 TO SavedEvents
         PointerX = SavedX(i)
         PointerY = SavedY(i)
@@ -31,6 +36,7 @@ SUB ReadPointer
         PointerX = _MOUSEX / Zoom
         PointerY = _MOUSEY / Zoom
         PointerEvent _MOUSEBUTTON(1)
+        IF FallSpeed = BlockHeight THEN EXIT DO
     LOOP
     IF Pointer = PRESSED THEN
         HeldTicks = HeldTicks + 1
@@ -45,6 +51,7 @@ SUB PointerEvent (Button AS LONG)
     ELSEIF Pointer = RELEASED THEN
         Pointer = PRESSED
         SwipeX = PointerX
+        SwipeY = PointerY
         PressedPause = OnPauseButton&
     ELSE
         FollowPointer
@@ -52,7 +59,7 @@ SUB PointerEvent (Button AS LONG)
 END SUB
 
 SUB SavePointer
-    'During an animation only the pause button works. The rest is saved for ReadPointer,
+    'During an animation or a drop only the pause button works. The rest is saved for ReadPointer,
     'which moves the next block with it.
     DIM WasDown AS LONG, Button AS LONG
 
@@ -90,6 +97,15 @@ FUNCTION OnPauseButton&
 END FUNCTION
 
 SUB FollowPointer
+    IF Pointer = SWIPEDDOWN THEN EXIT SUB
+    IF PointerY < SwipeY THEN SwipeY = PointerY
+    IF PointerY - SwipeY >= DropStep AND PointerY - SwipeY > ABS(PointerX - SwipeX) THEN
+        Pointer = SWIPEDDOWN
+        HeldTicks = 0
+        'As with the Down key, a swipe made during an animation doesn't drop the next block
+        IF SavedEvents = 0 THEN FallSpeed = BlockHeight
+        EXIT SUB
+    END IF
     IF Pointer = PRESSED THEN
         'Fingers drift, so once the block is faster it takes a whole step to swipe
         IF ABS(PointerX - SwipeX) > StillRange AND (HeldTicks < HoldTicks OR ABS(PointerX - SwipeX) >= SwipeStep) THEN Pointer = SWIPING
@@ -100,24 +116,34 @@ SUB FollowPointer
     DO WHILE PointerX - SwipeX >= SwipeStep
         IF MoveSideways&(1) = False THEN EXIT DO
         SwipeX = SwipeX + SwipeStep
+        SwipeY = PointerY
     LOOP
     DO WHILE SwipeX - PointerX >= SwipeStep
         IF MoveSideways&(-1) = False THEN EXIT DO
         SwipeX = SwipeX - SwipeStep
+        SwipeY = PointerY
     LOOP
     'Where the block can't go any further the starting point stays with the finger, so
     'that turning back takes a single step
     IF PointerX > SwipeX THEN
-        IF CanMoveSideways&(1) = False THEN SwipeX = PointerX
+        IF CanMoveSideways&(1) = False THEN StayWithPointer
     ELSEIF PointerX < SwipeX THEN
-        IF CanMoveSideways&(-1) = False THEN SwipeX = PointerX
+        IF CanMoveSideways&(-1) = False THEN StayWithPointer
     END IF
+END SUB
+
+SUB StayWithPointer
+    'Sliding on against the edge isn't a swipe down, even if it goes down a little
+    SwipeY = SwipeY + ABS(PointerX - SwipeX)
+    IF SwipeY > PointerY THEN SwipeY = PointerY
+    SwipeX = PointerX
 END SUB
 
 SUB KeepPointerForNextBlock
     'It can swipe, but not speed up another block until a new press
     IF Pointer = PRESSED THEN Pointer = SWIPING
     HeldTicks = 0
+    SwipeY = PointerY
 END SUB
 
 SUB ForgetPointer

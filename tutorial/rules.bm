@@ -707,10 +707,15 @@ SUB ShowMove (Phase AS LONG)
             END IF
             AnswerT = AnswerT + 1
             'The finger: right, right, back, and then still
-            IF IsDown <> 0 AND OnStage <> 0 AND PointX < 380 THEN UserPlaying = 120
+            IF IsDown <> 0 AND OnStage <> 0 AND PointX < 380 THEN
+                IF UserPlaying = 0 THEN ForgetPointer
+                UserPlaying = 120
+            END IF
+            PointerY = 0
             IF UserPlaying > 0 THEN
                 UserPlaying = UserPlaying - 1
                 Finger = (PointX - ViewLeft) / ViewZoom
+                PointerY = PointY / ViewZoom
                 Good = False
                 IF IsDown THEN Good = True
             ELSE
@@ -727,6 +732,7 @@ SUB ShowMove (Phase AS LONG)
             ELSEIF Pointer = RELEASED THEN
                 Pointer = PRESSED
                 SwipeX = PointerX
+                SwipeY = PointerY
             ELSE
                 FollowPointer
             END IF
@@ -766,6 +772,7 @@ SUB ShowMove (Phase AS LONG)
                 CASE RELEASED: Heading 430, 440, "RELEASED", cDim
                 CASE PRESSED: Heading 430, 440, "PRESSED", cBlue
                 CASE SWIPING: Heading 430, 440, "SWIPING", cOrange
+                CASE SWIPEDDOWN: Heading 430, 440, "SWIPED DOWN", cOrange
             END SELECT
     END SELECT
 END SUB
